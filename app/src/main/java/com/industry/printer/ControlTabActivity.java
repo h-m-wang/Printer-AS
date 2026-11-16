@@ -34,6 +34,10 @@ import java.util.concurrent.Executors;
 
 import com.industry.printer.Baoqiao.MainFunc;
 import com.industry.printer.Bluetooth.BluetoothServerManager;
+import com.industry.printer.Collaboration.CLBM_MasterFragment;
+import com.industry.printer.Collaboration.CLBS_PrinterStatus;
+import com.industry.printer.Collaboration.CLBS_SlaveManager;
+import com.industry.printer.Collaboration.CLB_LocalMessage;
 import com.industry.printer.Collaboration.ControllerSide;
 import com.industry.printer.Collaboration.PrinterSide;
 import com.industry.printer.Constants.Constants;
@@ -972,6 +976,14 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 //// 暂时关闭		SocketBegin();// Beging Socket service start;
 		mPCCommandManager = PCCommandManager.getInstance(mContext, this);
 // End of H.M.Wang 2021-10-30 更新网络命令实现机制
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+		if(SystemConfigFile.getInstance(mContext).getParam(89) == 1 ||
+		   SystemConfigFile.getInstance(mContext).getParam(89) == 2) {
+			CLBS_SlaveManager mCLBSlaveManager;
+			mCLBSlaveManager = new CLBS_SlaveManager(mContext, this);
+			mCLBSlaveManager.start();
+		}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 		refreshCount();
 
 		Querydb=new Printer_Database(mContext);
@@ -1808,6 +1820,11 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 				mHandler.removeMessages(MESSAGE_RFID_ZERO);
 // End of H.M.Wang 2024-6-15 当ink值正常时，取消报警
 			}*/
+			if(level.startsWith("B")) {
+				CLBS_PrinterStatus.BagStatus = level.substring(level.indexOf("-")+1);
+			} else {
+				CLBS_PrinterStatus.PenStatus[i] = level.substring(level.indexOf("-")+1);
+			}
 		}
 
 		if(valid) {
@@ -1858,6 +1875,7 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 	private void refreshCount() {
 		Debug.d(TAG, "refreshCount = " + mCounter);
 		mCtrlTitle.setText(String.valueOf(mCounter));
+		CLBS_PrinterStatus.PrintedCount = String.valueOf(mCounter);
 // H.M.Wang 2025-12-11 修改为Activity启动30s后才允许更新refreshInk内容，否则A133系统启动太慢，导致出现假警报
 // H.M.Wang 2023-1-18 系统启动大概需要25000ms，如果立即启动refreshInk，会因为没有数据而导致误警报，所以放大到50000ms后才显示refreshInk
 //		if(SystemClock.uptimeMillis() > 90000 && System.currentTimeMillis() - inkDispInterval > 100) {
@@ -2144,6 +2162,7 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 // End of H.M.Wang 2022-11-29 追加设置新的信息路径的处理。在浏览信息时，从前不同的信息mObjPath肯定是不同的，但是UserGroup的情况下，mObjPath会保持不变，只是会调整内部群组的序号，这样就需要考虑这种情况
 
 		mObjPath = message;
+		CLB_LocalMessage.getInstance().setCurrentMessagePath(mObjPath);
 		messageNew = true;
 	}
 

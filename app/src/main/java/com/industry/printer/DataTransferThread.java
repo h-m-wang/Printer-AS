@@ -36,6 +36,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.industry.printer.Collaboration.CLBS_PrinterStatus;
 import com.industry.printer.Constants.Constants;
 import com.industry.printer.FileFormat.PackageListReader;
 import com.industry.printer.FileFormat.QRReader;
@@ -329,6 +330,7 @@ public class DataTransferThread {
 			@Override
 			public void run() {
 				isPurging = true;
+				CLBS_PrinterStatus.RunningStatus = "Purging";
 
 				DataTask task = new DataTask(context, null);
 				Debug.e(TAG, "--->task: " + task + "   dotHD: " + dotHd);
@@ -384,6 +386,7 @@ public class DataTransferThread {
 //				purge(mContext, task, buffer, FpgaGpioOperation.SETTING_TYPE_PURGE1);
 //				purge(mContext, task, buffer, FpgaGpioOperation.SETTING_TYPE_PURGE2);
 
+				CLBS_PrinterStatus.RunningStatus = "Standby";
 // H.M.Wang 2021-4-13 取消3-5修改内容，恢复原来的停止和打开操作
 // H.M.Wang 2021-3-5 取消purge之前停止打印，purge之后恢复打印的做法。因为停止打印可能会产生计数器跳数，结束purge之后，恢复到数据传输状态
 				if (needRestore) {
@@ -403,6 +406,7 @@ public class DataTransferThread {
 //					resendBufferToFPGA();
 // End of H.M.Wang 2021-3-5 暂时取消
 					needRestore = false;
+					CLBS_PrinterStatus.RunningStatus = "Printing";
 				}
 // End of H.M.Wang 2021-3-5 取消purge之前停止打印，purge之后恢复打印的做法。因为停止打印可能会产生计数器跳数
 // End of H.M.Wang 2021-4-13 取消3-5修改内容，恢复原来的停止和打开操作
@@ -568,6 +572,7 @@ public class DataTransferThread {
 				// access lock before cleaning begin
 				mPurgeLock.lock();
 				isCleaning = true;
+				CLBS_PrinterStatus.RunningStatus = "Cleaning";
 				DataTask task = new DataTask(context, null);
 				Debug.e(TAG, "--->task: " + task);
 //				String purgeFile = "purge/single.bin";
@@ -739,6 +744,7 @@ public class DataTransferThread {
 					// mPurgeLock.unlock();
 				}
 				isCleaning = false;
+				CLBS_PrinterStatus.RunningStatus = "Standby";
 			}
 			
 		});
@@ -2263,6 +2269,7 @@ private void setSerialProtocol9DTs(final String data) {
 		mPrinter.start();
 
 		mRunning = true;
+		CLBS_PrinterStatus.RunningStatus = "Printing";
 
 //		thread.start();
 		return true;

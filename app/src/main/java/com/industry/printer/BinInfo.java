@@ -366,7 +366,7 @@ public class BinInfo {
 		for(int i=0; i<cntStr.length(); i++) {
 			try {
 				cnts[i] = (char)Integer.parseInt(cntStr.substring(i, i + 1));
-				if(cnts[i] == 0 && flagClearZero) cnts[i] = 10;			// 借用这个10（不在0-9之间），跳空达到清除前置零
+				if(cnts[i] == 0 && flagClearZero && i < cntStr.length()-1) cnts[i] = 10;			// 借用这个10（不在0-9之间），跳空达到清除前置零
 				else flagClearZero = false;
 			} catch (Exception e) {
 				cnts[i] = 10;

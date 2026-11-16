@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.PackageManager.NameNotFoundException;
 import android.provider.Settings;
 
+import com.industry.printer.Collaboration.CLBS_PrinterStatus;
 import com.industry.printer.FileFormat.SystemConfigFile;
 import com.industry.printer.hardware.ExtGpio;
 import com.industry.printer.hardware.FpgaGpioOperation;
@@ -208,9 +209,17 @@ D= 品种代号   和FPGA品种代号一般相同 有可能跨小品种 如H9 �
 //				ret = buildID + verInc + getFPGAVersion(buildID) + "-" + String.format("%03d", (FpgaGpioOperation.getDriverVersion() % 1000)) + String.format("%02d", (ExtGpio.getDriverVersion() % 1000));
 				String verString = verInc.substring(verInc.length()-5);
 				if(verString.startsWith("A")) {
+					CLBS_PrinterStatus.ImgVersion = verString.substring(1);
+					CLBS_PrinterStatus.FPGAVersion = getFPGAVersion(buildID);
+					CLBS_PrinterStatus.KO_FPGA_Version = "" + FpgaGpioOperation.getDriverVersion();
+					CLBS_PrinterStatus.KO_GPIO_Version = "" + ExtGpio.getDriverVersion();
 					ret = verString.substring(1) + "_" + getFPGAVersion(buildID) + "_" + FpgaGpioOperation.getDriverVersion() + "_" + ExtGpio.getDriverVersion();
 					Debug.d(TAG, buildID + verInc + "[" + ret + "]");
 				} else {
+					CLBS_PrinterStatus.ImgVersion = buildID + verInc;
+					CLBS_PrinterStatus.FPGAVersion = getFPGAVersion(buildID);
+					CLBS_PrinterStatus.KO_FPGA_Version = "" + FpgaGpioOperation.getDriverVersion();
+					CLBS_PrinterStatus.KO_GPIO_Version = "" + ExtGpio.getDriverVersion();
 					ret = buildID + verInc + getFPGAVersion(buildID) + "-" + String.format("%03d", (FpgaGpioOperation.getDriverVersion() % 1000)) + String.format("%02d", (ExtGpio.getDriverVersion() % 1000));
 				}
 // End of H.M.Wang 2025-10-5 修改A133版的版本号组成规则，参照2025-9-4 Indicated by 吕总

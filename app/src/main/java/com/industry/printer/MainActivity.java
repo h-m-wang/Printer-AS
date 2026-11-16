@@ -82,6 +82,8 @@ import android.widget.TabHost;
 import android.widget.TextView;
 
 import com.industry.printer.Baoqiao.MainFunc;
+import com.industry.printer.Collaboration.CLBM_MasterFragment;
+import com.industry.printer.Collaboration.CLBS_SlaveManager;
 import com.industry.printer.Constants.Constants;
 import com.industry.printer.FileFormat.QRReader;
 import com.industry.printer.FileFormat.SystemConfigFile;
@@ -142,6 +144,10 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 	public EditTabSmallActivity mEditSmallTab;
 	public SettingsTabActivity	mSettingsTab;
 	public Custom1TabActivity   mCustomTab1;
+// H.M.Wang 2026-11-9 多机协同
+	public CLBM_MasterFragment mCLBMasgerFragment;
+// End of H.M.Wang 2026-11-9 多机协同
+
 //	public Custom2TabActivity   mCustomTab2;
 	public RelativeLayout 		mCustomExtra;
 
@@ -352,6 +358,19 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 			}, 500);
 		}
 // End of H.M.Wang 2021-5-21 追加用户特色页面显示开关标识
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+		if(SystemConfigFile.getInstance(mContext).getParam(89) == 1) {
+			mRadioCustom.postDelayed(new Runnable() {
+				@Override
+				public void run() {
+					mRadioCustom.setVisibility(View.VISIBLE);
+					mRadioCtl.setChecked(false);
+					mRadioCustom.setChecked(true);
+				}
+			}, 500);
+		}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+
 // H.M.Wang 2025-9-11 将模式5的开始显示开关从ControlTabActivity类中的点按Print按键启动改为这里启动
 // H.M.Wang 2025-9-9 追加模式5，支持从网络获取全部打印数据，通过界面选择
 		if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_5 ||
@@ -564,6 +583,11 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 		if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_1) {
 			mCustomTab1 = new Custom1TabActivity();
 		}
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+		if(SystemConfigFile.getInstance(mContext).getParam(89) == 1) {
+			mCLBMasgerFragment = new CLBM_MasterFragment();
+		}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 		mControlTab.setCallback(mHander);
 		
 		mPgBack = (RelativeLayout) findViewById(R.id.btn_page_backward);
@@ -600,6 +624,11 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 		if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_1) {
 			transaction.add(R.id.tab_content, mCustomTab1);
 		}
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+		if(SystemConfigFile.getInstance(mContext).getParam(89) == 1) {
+			transaction.add(R.id.tab_content, mCLBMasgerFragment);
+		}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 		JarTest.d(TAG, "JarTest");
 		Debug.d(TAG, "===>transaction");
 		// transaction.add(R.id.tv_counter_msg, mCtrlTitle);
@@ -808,12 +837,22 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 						}
 					}
 // End of H.M.Wang 2026-3-27 增加模式7，用来支持能够拉起用户的apk，并且与用户的apk通过socekt进行命令传递
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+					if(SystemConfigFile.getInstance(mContext).getParam(89) == 1) {
+						fts.show(mCLBMasgerFragment);
+					}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 				} else {
 					if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_1) {
 						fts.hide(mCustomTab1);
 						mCustomExtra.setVisibility(View.GONE);
 						mLastBtnId = R.id.btn_custom;
 					}
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+					if(SystemConfigFile.getInstance(mContext).getParam(89) == 1) {
+						fts.hide(mCLBMasgerFragment);
+					}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 				}
 				break;
 		}
@@ -970,6 +1009,11 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 		if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_1) {
 			fts.remove(mCustomTab1);
 		}
+// H.M.Wang 2026-11-9 启动多机协同的控制器端程序
+		if(SystemConfigFile.getInstance(mContext).getParam(89) == 1) {
+			fts.remove(mCLBMasgerFragment);
+		}
+// End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 		FpgaGpioOperation.close();
 	}
 

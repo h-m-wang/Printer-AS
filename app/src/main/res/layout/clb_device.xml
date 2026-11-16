@@ -1,0 +1,394 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent" >
+
+    <LinearLayout
+        android:layout_width="450dp"
+        android:layout_height="match_parent"
+        android:background="@color/background"
+        android:layout_margin="5dp"
+        android:orientation="vertical" >
+        <LinearLayout
+            android:id="@+id/title_area"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+            <TextView
+                android:id="@+id/btn_delete"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_margin="3dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:paddingLeft="8dp"
+                android:paddingRight="8dp"
+                android:visibility="gone"
+                android:textSize="@dimen/textsize_18sp"
+                android:textColor="@color/white"
+                android:gravity="center"
+                android:background="@color/red"
+                android:text="@string/str_del" />
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/device_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/textsize_24sp"
+                    android:textColor="@color/black"
+                    android:gravity="center"
+                    android:text="" />
+                <TextView
+                    android:id="@+id/device_subname"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:textSize="@dimen/textsize_14sp"
+                    android:textColor="@color/black"
+                    android:gravity="center"
+                    android:text="" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/btn_refresh"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:layout_margin="3dp"
+                android:paddingTop="3dp"
+                android:paddingBottom="3dp"
+                android:paddingLeft="8dp"
+                android:paddingRight="8dp"
+                android:visibility="gone"
+                android:textSize="@dimen/textsize_18sp"
+                android:textColor="@color/white"
+                android:gravity="center"
+                android:background="@color/green"
+                android:text="@string/strRefresh" />
+        </LinearLayout>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:layout_margin="1dp"
+            android:padding="4dp"
+            android:background="@color/white" >
+            <ListView
+                android:id="@+id/status_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:divider="@color/gray"
+                android:dividerHeight="1dp" />
+            <ListView
+                android:id="@+id/data_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="invisible"
+                android:divider="@color/gray"
+                android:dividerHeight="1dp" />
+            <LinearLayout
+                android:id="@+id/message_page"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="invisible"
+                android:orientation="vertical" >
+                <com.industry.printer.ui.KZListView.KZListView
+                    android:id="@+id/message_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:divider="@color/gray"
+                    android:dividerHeight="1dp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" >
+                    <TextView
+                        android:id="@+id/btn_pull_message"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="match_parent"
+                        android:layout_margin="5dp"
+                        android:padding="5dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button_selected"
+                        android:text="Remote" />
+                    <TextView
+                        android:id="@+id/btn_open_local_message"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="match_parent"
+                        android:layout_margin="5dp"
+                        android:padding="5dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Local" />
+                    <TextView
+                        android:id="@+id/btn_push_local_message"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="match_parent"
+                        android:layout_margin="5dp"
+                        android:padding="5dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Select" />   <!-- Remote的时候为Select -->
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/settings_page"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="invisible"
+                android:orientation="vertical" >
+                <ListView
+                    android:id="@+id/settings_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:divider="@color/gray"
+                    android:dividerHeight="1dp" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" >
+                    <TextView
+                        android:id="@+id/btn_pull_settings"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="match_parent"
+                        android:layout_margin="5dp"
+                        android:padding="5dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Remote" />
+                    <TextView
+                        android:id="@+id/btn_open_local_settings"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="match_parent"
+                        android:layout_margin="5dp"
+                        android:padding="5dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Local" />
+                    <TextView
+                        android:id="@+id/btn_push_local_settings"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_height="match_parent"
+                        android:layout_margin="5dp"
+                        android:padding="5dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Send" />
+                </LinearLayout>
+            </LinearLayout>
+            <ScrollView
+                android:id="@+id/maintenance_page"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="invisible" >
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" >
+                    <TextView
+                        android:id="@+id/btn_download_apklog"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Download APK Log" />
+                    <TextView
+                        android:id="@+id/btn_upgrade_apk"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Upgrade APK" />
+                    <TextView
+                        android:id="@+id/btn_upgrade_fpga_ko"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Upgrade fpga-sunxi.ko" />
+                    <TextView
+                        android:id="@+id/btn_upgrade_extgpio_ko"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Upgrade ext_gpio.ko" />
+                    <TextView
+                        android:id="@+id/btn_upgrade_ids_s19"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Upgrade IDS s19" />
+                    <TextView
+                        android:id="@+id/btn_upgrade_pd_s19"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Upgrade PD s19" />
+                    <TextView
+                        android:id="@+id/btn_upgrade_fpga_bin"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Upgrade Fpga bin" />
+                </LinearLayout>
+            </ScrollView>
+            <LinearLayout
+                android:id="@+id/progress_area"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:visibility="gone"
+                android:background="#88FFFFFF"
+                android:layout_gravity="center"
+                android:orientation="vertical" >
+                <FrameLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" >
+                    <ProgressBar
+                        android:id="@+id/processing"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        style="@android:style/Widget.Holo.ProgressBar.Large"
+                        android:layout_gravity="center" />
+                    <TextView
+                        android:id="@+id/progress_percentage"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:textSize="18sp"
+                        android:textColor="@color/black"
+                        android:text="" />
+                </FrameLayout>
+                <TextView
+                    android:id="@+id/progress_note"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:textSize="18sp"
+                    android:textColor="@color/black"
+                    android:text="" />
+            </LinearLayout>
+            <TextView
+                android:id="@+id/alert_message"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_margin="10dp"
+                android:padding="10dp"
+                android:layout_gravity="center"
+                android:visibility="gone"
+                android:background="@color/red"
+                android:textSize="18sp"
+                android:textColor="@color/black"
+                android:text="Error Message" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" >
+            <TextView
+                android:id="@+id/btn_status"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/ctrlButtonsTextsize_min"
+                android:textColor="@color/ctrl_btn_print_selector"
+                android:background="@drawable/bg_small_button_selected"
+                android:text="Sta" />
+            <TextView
+                android:id="@+id/btn_data"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/ctrlButtonsTextsize_min"
+                android:textColor="@color/ctrl_btn_print_selector"
+                android:background="@drawable/bg_small_button"
+                android:text="Dat" />
+            <TextView
+                android:id="@+id/btn_message"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/ctrlButtonsTextsize_min"
+                android:textColor="@color/ctrl_btn_print_selector"
+                android:background="@drawable/bg_small_button"
+                android:text="Msg" />
+            <TextView
+                android:id="@+id/btn_settings"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/ctrlButtonsTextsize_min"
+                android:textColor="@color/ctrl_btn_print_selector"
+                android:background="@drawable/bg_small_button"
+                android:text="Set" />
+            <TextView
+                android:id="@+id/btn_maintainance"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:textSize="@dimen/ctrlButtonsTextsize_min"
+                android:textColor="@color/ctrl_btn_print_selector"
+                android:background="@drawable/bg_small_button"
+                android:text="Mtn" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

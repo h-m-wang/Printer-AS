@@ -73,7 +73,6 @@ public class StreamTransport {
 
 // H.M.Wang 2021-11-23 发送字符串的时候，自动加上一个换行符，以便对方接收，对方可能是在readLine。函数名从write(String)改为writeLine(String)
     public void writeLine(String msg) {
-        try {
             Debug.d(TAG, "Send Data :[" + msg + "]");
 // 使用BufferedWriter
 //            mBufferedWriter.write(msg + "\n");
@@ -81,9 +80,6 @@ public class StreamTransport {
 //            mPrintWriter.println(msg);
 // 直接使用OutputStream
             write((msg + "\r\n").getBytes(Charset.forName("UTF-8")));
-        } catch(Exception e) {
-            Debug.e(TAG, e.getClass().getSimpleName() + ": " + e.getMessage());
-        }
     }
 // End of H.M.Wang 2021-11-23 发送字符串的时候，自动加上一个换行符，以便对方接收，对方可能是在readLine
 

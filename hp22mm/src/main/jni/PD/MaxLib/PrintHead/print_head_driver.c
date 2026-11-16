@@ -640,7 +640,7 @@ PDResult_t pd_get_print_head_status(int32_t instance, uint8_t ph_id , PrintHeadS
         max_freq           = _pd_getResponseData32(&res,8);
         recovery_time      = _pd_getResponseData16(&res,12);
         between_pages_time = _pd_getResponseData16(&res,14);
-        LOGD("pd_get_print_head_status() : max_freq = %d, recovery_time = %d. between_pages_time = %d\n", max_freq, recovery_time, between_pages_time);
+        LOGD("pd_get_print_head_status(%d) : max_freq = %d, recovery_time = %d. between_pages_time = %d\n", ph_id, max_freq, recovery_time, between_pages_time);
     } else if ((res.res_size != 0) && (res.res_size == 8)) {
         phstatus           = _pd_getResponseData32(&res,0);
         pherrorstate       = _pd_getResponseData32(&res,4);

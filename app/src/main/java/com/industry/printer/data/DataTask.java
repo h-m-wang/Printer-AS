@@ -1819,6 +1819,7 @@ H.M.Wang 2026-8-19 伤处该处补加的倍率调整，回到前面统一设置�
 // H.M.Wang 2026-8-19 为了提高变量生成的速度，启用开窗的办法贴图，详细参照WORD文档《开创处理修改说明》
 //					varbin = new BinInfo(ConfigPath.getVBinAbsolute(mTask.getName(), o.getIndex()), mTask, mExtendStat);
 					varbin = new BinInfo(ConfigPath.getVBinAbsolute(mTask.getName(), o.getIndex()), mTask, null);
+					varbin.getBgBufferNew();
 // End of H.M.Wang 2026-8-19 为了提高变量生成的速度，启用开窗的办法贴图，详细参照WORD文档《开创处理修改说明》
 					mVarBinList.put(o, varbin);
 				}
@@ -1841,6 +1842,7 @@ H.M.Wang 2026-8-19 伤处该处补加的倍率调整，回到前面统一设置�
 				BinInfo varbin= mVarBinList.get(o);
 				if (varbin == null) {
 					varbin = new BinInfo(ConfigPath.getVBinAbsolute(mTask.getName(), o.getIndex()), mTask, mExtendStat);
+					varbin.getBgBufferNew();
 					mVarBinList.put(o, varbin);
 				}
 				// Debug.d(TAG, "--->real x=" + o.getX()+ ", div-x=" + o.getX()/div );

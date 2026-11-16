@@ -54,6 +54,8 @@ public class PWConfirmDialog extends CustomerDialogBase implements View.OnClickL
 // End of H.M.Wang 2023-7-20 取消Theme，因为这样生成的对话窗会在显示的时候，屏幕亮度随系统的亮度立即调整，如系统的亮度设的偏暗，则屏幕会立即变暗，看起来很费劲
 
         try {
+            mPassword1 = "ok";
+            mPassword2 = "ok";
             BufferedReader br = new BufferedReader(new FileReader(Configs.SAVE_PW_FILE));
             if (null != br) {
                 mPassword1 = br.readLine();
@@ -64,6 +66,7 @@ public class PWConfirmDialog extends CustomerDialogBase implements View.OnClickL
         } catch (IOException e) {
             e.printStackTrace();
         }
+//        Debug.d("PWConfirmDialog", "mPassword1 = " + mPassword1 + "; mPassword2 = " + mPassword2);
 
         initView();
     }
@@ -81,6 +84,7 @@ public class PWConfirmDialog extends CustomerDialogBase implements View.OnClickL
         mOk.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View arg0) {
+//                Debug.d("PWConfirmDialog", "mPasswd.getText().toString() = " + mPasswd.getText().toString());
                 if (StringUtil.equal(mPasswd.getText().toString(), mPassword1) || StringUtil.equal(mPasswd.getText().toString(), mPassword2)) {
                     if (pListener != null) {
                         pListener.onClick();

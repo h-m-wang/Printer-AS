@@ -60,9 +60,9 @@ public class PreviewEnlarge {
             if(!new File(prevFile).exists()) {
                 prevFile = ConfigPath.getTlkDir(mObjPath) + "/1.bmp";
             }
-Debug.d(TAG, "prevFile: " + prevFile);
+//Debug.d(TAG, "prevFile: " + prevFile);
             mBitmap = BitmapFactory.decodeFile(prevFile);
-Debug.d(TAG, "mBitmap: " + mBitmap.getWidth() + ", " + mBitmap.getHeight());
+//Debug.d(TAG, "mBitmap: " + mBitmap.getWidth() + ", " + mBitmap.getHeight());
             mPreviewView.setImageBitmap(mBitmap);
             mPreviewView.setOnTouchListener(new HTFTouchListener());
         } catch (Exception e) {
