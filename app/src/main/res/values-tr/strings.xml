@@ -606,4 +606,6 @@ Kaydet</string>
     <string name="str_cleaner_purging">Cleaner purging</string>
     <string name="str_cleaner_done">Cleaning done, shutdown</string>
     <string name="str_ask_check_time">Please check time</string>
+    <string name="str_shutdown">Shutdown</string>
+    <string name="str_shutdown_alert_msg">Double click screen to wakeup, continue?</string>
 </resources>

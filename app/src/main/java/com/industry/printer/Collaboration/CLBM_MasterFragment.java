@@ -2,6 +2,7 @@ package com.industry.printer.Collaboration;
 
 import android.app.ActionBar;
 import android.app.Fragment;
+import android.content.ContentValues;
 import android.content.Context;
 import android.os.Bundle;
 import android.os.Handler;
@@ -13,9 +14,15 @@ import android.view.ViewGroup;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.industry.printer.Constants.Constants;
 import com.industry.printer.MainActivity;
 import com.industry.printer.R;
+import com.industry.printer.Socket_Server.PCCommand;
 import com.industry.printer.Utils.Debug;
+import com.industry.printer.Utils.StringUtil;
+import com.industry.printer.Utils.ToastUtil;
+
+import org.json.JSONObject;
 
 import java.io.File;
 import java.io.IOException;
@@ -26,6 +33,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -53,19 +61,17 @@ public class CLBM_MasterFragment extends Fragment {
     private LinearLayout mClientView;
     private TextView mStartPrintBtn;
     private TextView mStopPrintBtn;
-//    private ControllerSide mControllerSide;
-//    private PrinterSide mPrinterSide;
 
-    private static final int PORT = 4551;           // port number;
     private ExecutorService mFindExecutor;
     private Timer mTimer;
     private volatile int mFindingCount;      // 记录搜索完成数量，当==0时表示搜索完成，未完成之前不再启用新的搜索
     private String mSelfIpAddress;
-
     private List<CLBM_Device> mDevices;
 
     public static final int MSG_ADD_DEVICE = 10001;
     public static final int MSG_REMOVE_DEVICE = 10002;
+    public static final int MSG_CMD_FAILED = 10003;
+    public static final int MSG_CMD_SUCCEEDED = 10004;
 
     public Handler mHandler = new Handler() {
         public void handleMessage(Message msg) {
@@ -74,6 +80,12 @@ public class CLBM_MasterFragment extends Fragment {
                     addDevice((CLBM_Device) msg.obj);
                     break;
                 case MSG_REMOVE_DEVICE:
+                    break;
+                case MSG_CMD_SUCCEEDED:
+                    ToastUtil.show(mContext, (String)msg.obj);
+                    break;
+                case MSG_CMD_FAILED:
+                    ToastUtil.show(mContext, (String)msg.obj);
                     break;
                 default:
                     break;
@@ -106,11 +118,67 @@ public class CLBM_MasterFragment extends Fragment {
 
         mClientView = (LinearLayout) view.findViewById(R.id.client_area);
         mStartPrintBtn = (TextView) view.findViewById(R.id.tv_start);
+        mStartPrintBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final CountDownLatch cdl = new CountDownLatch(mDevices.size());
+                final ContentValues cv = new ContentValues();
+                cv.put("Result", true);
+                for(final CLBM_Device dev : mDevices) {
+                    dev.startPrint(new CLBM_CmdTransferListener() {
+                        @Override
+                        public void onRecv(String recv) {
+                            cdl.countDown();
+                            if(recv.startsWith(Constants.PC_RESULT_ERR)) {
+                                mHandler.obtainMessage(MSG_CMD_FAILED, dev.getIPAddress() + " failed to launch print");
+                                cv.put("Result", false);
+                            }
+                        }
+                    });
+                }
+                try {
+                    cdl.await();
+                } catch(InterruptedException e) {
+                    e.printStackTrace();
+                }
+                if(cv.getAsBoolean("Result")) {
+                    mHandler.obtainMessage(MSG_CMD_SUCCEEDED, "Succeeded to launch print").sendToTarget();
+                }
+            }
+        });
         mStopPrintBtn = (TextView) view.findViewById(R.id.tv_stop);
+        mStopPrintBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                final CountDownLatch cdl = new CountDownLatch(mDevices.size());
+                final ContentValues cv = new ContentValues();
+                cv.put("Result", true);
+                for(final CLBM_Device dev : mDevices) {
+                    dev.stopPrint(new CLBM_CmdTransferListener() {
+                        @Override
+                        public void onRecv(String recv) {
+                            cdl.countDown();
+                            if(recv.startsWith(Constants.PC_RESULT_ERR)) {
+                                mHandler.obtainMessage(MSG_CMD_FAILED, dev.getIPAddress() + " failed to stop print");
+                                cv.put("Result", false);
+                            }
+                        }
+                    });
+                }
+                try {
+                    cdl.await();
+                } catch(InterruptedException e) {
+                    e.printStackTrace();
+                }
+                if(cv.getAsBoolean("Result")) {
+                    mHandler.obtainMessage(MSG_CMD_SUCCEEDED, "Succeeded to stop print").sendToTarget();
+                }
+            }
+        });
 
         mFindExecutor = Executors.newFixedThreadPool(20);
         clearMessageTmpFolder();
-        mTimer.scheduleAtFixedRate(new TimerTask() {
+        mTimer.schedule(new TimerTask() {
             @Override
             public void run() {
                 findPrinters();
@@ -120,13 +188,15 @@ public class CLBM_MasterFragment extends Fragment {
     }
 
     private void clearMessageTmpFolder() {
-        File rootFile = new File(CLB_Contants.PreviewTmpPath);
+        File rootFile = new File(CLB_Constants.CollaborationWorkPath);
         if(rootFile.exists()) {
             String[] files = rootFile.list();
             for(String f : files) {
-                File file = new File(CLB_Contants.PreviewTmpPath + File.separator + f);
+                File file = new File(CLB_Constants.CollaborationWorkPath + File.separator + f);
                 file.delete();
             }
+        } else {
+            rootFile.mkdir();
         }
     }
 
@@ -148,6 +218,12 @@ public class CLBM_MasterFragment extends Fragment {
 
     private void addDevice(CLBM_Device dev) {
         if(dev.getIPAddress().equals(mSelfIpAddress)) dev.setDevID("Self");
+        for(CLBM_Device d : mDevices) {
+            if(d.getIPAddress().equals(dev.getIPAddress())) {
+                d.setSocket(dev.getSocket());
+                return;
+            }
+        }
         mDevices.add(dev);
         CLBM_DeviceView devViewClass = new CLBM_DeviceView(mContext, dev);
         View devView = devViewClass.createView();
@@ -206,24 +282,27 @@ public class CLBM_MasterFragment extends Fragment {
             public void run() {
                 try {
                     final Socket socket = new Socket();
-                    socket.setSoTimeout(15*000);
+                    socket.setSoTimeout(30*1000);
 
                     Debug.d(TAG, "Connect to: [" + ipAddr + "]");
-                    socket.connect(new InetSocketAddress(ipAddr, CLB_Contants.PORT),1000);
+                    socket.connect(new InetSocketAddress(ipAddr, CLB_Constants.PORT),1000);
                     CLBM_Transport transport = new CLBM_Transport(socket);
 
-                    transport.sendCmd(CLB_Contants.CMD_SAY_HELLO, new CLBM_CmdTransferListener() {
+                    JSONObject jsonObject = new JSONObject();
+                    jsonObject.put(CLB_Constants.JSON_CMD, CLB_Constants.CMD_SAY_HELLO);
+                    jsonObject.put(CLB_Constants.JSON_TO_ID, "");
+                    jsonObject.put(CLB_Constants.JSON_TO_ADDRESS, ipAddr);
+                    transport.sendCmd(jsonObject.toString(), new CLBM_CmdTransferListener() {
                         @Override
                         public void onRecv(String recv) {
-                            if (null != recv && recv.startsWith(CLB_Contants.CMD_SAY_HELLO)) {
-                                mHandler.obtainMessage(MSG_ADD_DEVICE, new CLBM_Device("", ipAddr, socket)).sendToTarget();
-//                                addDevice(new CLBM_Device("", ipAddr, socket));
+                            if (!StringUtil.isEmpty(recv) && recv.startsWith(CLB_Constants.CMD_SAY_HELLO)) {
+                                mHandler.obtainMessage(MSG_ADD_DEVICE, new CLBM_Device("", ipAddr, socket, ipAddr.equals(mSelfIpAddress))).sendToTarget();
                             }
                         }
                     });
-                } catch (IOException e) {
+                } catch (Exception e) {
                     Debug.d(TAG, "Connection failed to: [" + ipAddr + "]");
-                    e.printStackTrace();
+//                    e.printStackTrace();
                 }
             }
         });

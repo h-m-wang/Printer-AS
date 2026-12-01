@@ -6,6 +6,7 @@ import java.io.CharArrayWriter;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.util.Arrays;
 
 import org.apache.http.util.ByteArrayBuffer;
 
@@ -658,8 +659,15 @@ public class BinInfo {
     	} else {
     		offset = bits * shift;
     	}
+
+// H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
+    	int charsPerColumExpanded = mCharsPerHFeed * mType * (mExtend != null ? mExtend.getScale() : 1);
+    	int from = charsPerColumExpanded * (int)mColPerElement * offset;
+    	int to = from + charsPerColumExpanded * bits * (int)mColPerElement;
+		return Arrays.copyOfRange(mBufferChars, from, to);
+/*
     	ByteArrayBuffer ba = new ByteArrayBuffer(0);
-		/* 如果每列的字节数为单数，则需要在每列尾部补齐一个字节 */
+		// 如果每列的字节数为单数，则需要在每列尾部补齐一个字节
 		for (int k = 0; k < bits * (int) mColPerElement; k++) {
 			for (int j = 0; j < mType; j++) {
 				// H.M.Wang 2019-12-20 浮点运算后取整
@@ -685,6 +693,8 @@ public class BinInfo {
    		// column extension
 //   		expendColumn(8);
     	return extract();
+*/
+// End of H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
     }
 
 // H.M.Wang 2026-8-19 为了提高变量生成的速度，启用开窗的办法贴图，详细参照WORD文档《开创处理修改说明》

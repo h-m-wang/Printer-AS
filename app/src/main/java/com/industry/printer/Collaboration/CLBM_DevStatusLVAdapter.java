@@ -45,9 +45,9 @@ public class CLBM_DevStatusLVAdapter extends BaseAdapter {
         try {
             ArrayList<StatusValue> statusData = new ArrayList<>();
             JSONObject recvJSON = new JSONObject(recv);
-            for(int i=0; i<CLB_Contants.StatusKeys.length; i++) {
-                if(recvJSON.has(CLB_Contants.StatusKeys[i])) {
-                    statusData.add(new StatusValue(CLB_Contants.StatusKeys[i], recvJSON.getString(CLB_Contants.StatusKeys[i])));
+            for(int i=0; i<CLB_Constants.StatusKeys.length; i++) {
+                if(recvJSON.has(CLB_Constants.StatusKeys[i])) {
+                    statusData.add(new StatusValue(CLB_Constants.StatusKeys[i], recvJSON.getString(CLB_Constants.StatusKeys[i])));
                 }
             }
             mStatusData = statusData;

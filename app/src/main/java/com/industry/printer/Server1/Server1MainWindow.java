@@ -166,6 +166,7 @@ public class Server1MainWindow {
             }
         });*/
 // End of H.M.Wang 2026-5-6 启动时，不在读取文件中保存的数据，目的是为了避免上次开机前的打印数据可能因为网络连接不畅而导致的数据混乱
+/* H.M.Wang 2026-12-1 应用户请求，取消检查网络连接状态功能，和断网时自动停止打印的功能
 // H.M.Wang 2026-5-7 增加网络状态的定期检查
         new Thread(new Runnable() {
             @Override
@@ -177,16 +178,22 @@ public class Server1MainWindow {
                         NetworkInfo activeNetwork = manager.getActiveNetworkInfo();
                         if (activeNetwork != null && activeNetwork.isConnected()) {
                             String ip = "175.170.155.72";		// 模式5的网络地址
-                            int timeout = 3000; // 超时时间（毫秒）
 
-//							InetAddress address = InetAddress.getByName(ip);
-//							boolean reachable = address.isReachable(timeout);
-                            Process p = Runtime.getRuntime().exec("ping -c 1 -W 1 " + ip);
+                            Debug.d(TAG, "Start to Ping");
+                            Process p = Runtime.getRuntime().exec("ping -c 1 -w 30 " + ip);
+                            BufferedReader reader = new BufferedReader(new InputStreamReader(p.getInputStream()));
+
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                Debug.d(TAG, line);
+                            }
 
                             if (p.waitFor() == 0) {
+                                Debug.d(TAG, "Ping OK");
                                 mFromConnected = true;
                                 continue;
                             }
+                            Debug.d(TAG, "Ping Timeout");
                         }
                         if(mFromConnected) {
                             mNetAlarm.post(new Runnable() {
@@ -216,6 +223,7 @@ public class Server1MainWindow {
             }
         }).start();
 // End of H.M.Wang 2026-5-7 增加网络状态的定期检查
+End of H.M.Wang 2026-12-1 应用户请求，取消检查网络连接状态功能，和断网时自动停止打印的功能 */
     }
 
     private void selectPosition(int pos) {
@@ -1160,7 +1168,7 @@ public class Server1MainWindow {
                     final CountDownLatch latch = new CountDownLatch(1);
                     mSuccess = false;
                     new HttpUtils()
-                        .setUrl("http://175.170.155.72:9678/nancy/api-services/RV.Core.Services.SMB.InkPrintService/InkPrintTest")
+                        .setUrl("http://175.170.155.72:9678/nancy/api-services/RV.Core.Services.SMB.InkPrintService/InkPrint")
                         .setMethod("POST")
                         .setHeaderParams("Content-Type", "application/json;charset=UTF-8")
                         .setHeaderParams("Accept", "application/json;charset=UTF-8")

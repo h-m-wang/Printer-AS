@@ -318,8 +318,14 @@ public class ShiftObject extends BaseObject {
 */
 // End of H.M.Wang 2025-12-12 将大字机的判断集中到类rinterNozzle中
 			singleW = width;
+// H.M.Wang 2026-11-18 修改固有bug，如果没有这个操作，可能生成的内容与实际的宽度不符
+			paint.setTextScaleX(1.0f);
+// End of H.M.Wang 2026-11-18 修改固有bug，如果没有这个操作，可能生成的内容与实际的宽度不符
 		} else {
 			singleW = Math.round(mWidth * scaleW/mContent.length());
+// H.M.Wang 2026-11-18 修改固有bug，如果没有这个操作，可能生成的内容与实际的宽度不符
+			paint.setTextScaleX(1.0f * singleW / width);
+// End of H.M.Wang 2026-11-18 修改固有bug，如果没有这个操作，可能生成的内容与实际的宽度不符
 		}
 
 		/*draw 0-9 totally 10 digits Bitmap*/
@@ -336,11 +342,26 @@ public class ShiftObject extends BaseObject {
 		Debug.d(TAG, "--->singleW=" + singleW);
 
 		/* 最終生成v.bin使用的bitmap */
-		Bitmap gBmp = Bitmap.createBitmap(singleW * 2 * 5, dstH, Configs.BITMAP_CONFIG);
+// H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
+//		Bitmap gBmp = Bitmap.createBitmap(singleW * 2 * 5, dstH, Configs.BITMAP_CONFIG);
+		Bitmap gBmp = Bitmap.createBitmap(dstH, singleW * 2 * 5, Configs.BITMAP_CONFIG);
+// End of H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
 		Canvas gCan = new Canvas(gBmp);
 		gCan.drawColor(Color.WHITE);	/*white background*/
-
 		/*draw Bitmap of single digit*/
+// H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
+// H.M.Wang 2026-4-14 旋转镜像转换
+		gCan.save();
+		gCan.rotate(90, 0, 0);
+		gCan.scale(1, -1, 0, 0);
+// End of H.M.Wang 2026-4-14 旋转镜像转换
+		for(int i=0; i<4; i++) {
+			gCan.drawText(mValues[i].substring(0, mBits), (mBits == 1 ? (i * 2 + 1) : (i * 2)) * singleW, height - fm.descent, paint);
+		}
+// H.M.Wang 2026-4-14 旋转镜像转换
+		gCan.restore();
+// End of H.M.Wang 2026-4-14 旋转镜像转换
+/*
 		Bitmap bmp = Bitmap.createBitmap(width, height, Configs.BITMAP_CONFIG);
 		Canvas can = new Canvas(bmp);
 
@@ -359,10 +380,14 @@ public class ShiftObject extends BaseObject {
 		}
 
 		BinFromBitmap.recyleBitmap(bmp);
-
+*/
+// End of H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
 		BinFileMaker maker = new BinFileMaker(mContext);
 
-		dots = maker.extract(Bitmap.createScaledBitmap(gBmp, gBmp.getWidth(), dstH, false), head.mHeads, false);
+// H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
+//		dots = maker.extract(Bitmap.createScaledBitmap(gBmp, gBmp.getWidth(), dstH, false), head.mHeads, false);
+		dots = maker.extract(Bitmap.createScaledBitmap(gBmp, dstH, gBmp.getHeight(), false), head.mHeads, false);
+// End of H.M.Wang 2026-11-18 补充2026-4-14 旋转镜像转换未修改的部分
 
 		Debug.d(TAG, "--->id: " + mId + " index:  " + mIndex);
 		maker.save(ConfigPath.getVBinAbsolute(mTask.getName(), mIndex));

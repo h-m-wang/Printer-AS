@@ -42,9 +42,9 @@ public class CLBM_DevDataLVAdapter extends BaseAdapter {
         try {
             ArrayList<DataValue> printerData = new ArrayList<>();
             JSONObject recvJSON = new JSONObject(recv);
-            for(int i=0; i<CLB_Contants.DataKeys.length; i++) {
-                if(recvJSON.has(CLB_Contants.DataKeys[i])) {
-                    printerData.add(new DataValue(CLB_Contants.DataKeys[i], recvJSON.getString(CLB_Contants.DataKeys[i])));
+            for(int i=0; i<CLB_Constants.DataKeys.length; i++) {
+                if(recvJSON.has(CLB_Constants.DataKeys[i])) {
+                    printerData.add(new DataValue(CLB_Constants.DataKeys[i], recvJSON.getString(CLB_Constants.DataKeys[i])));
                 }
             }
             mPrinterData = printerData;

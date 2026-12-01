@@ -457,7 +457,6 @@ public class PCCommandHandler {
             bundle.putString(Constants.PC_CMD, msg);
             message.setData(bundle);
             message.sendToTarget();
-
         } else if (PCCommand.CMD_MAKE_TLK.equalsIgnoreCase(cmd.command) ||
                    PCCommand.CMD_MAKE_TLK_S.equalsIgnoreCase(cmd.command)) {
             sendmsg(mContext.getString(R.string.str_build_tlk_start));

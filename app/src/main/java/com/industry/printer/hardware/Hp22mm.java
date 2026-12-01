@@ -10,6 +10,7 @@ import com.industry.printer.MainActivity;
 import com.industry.printer.PHeader.PrinterNozzle;
 import com.industry.printer.PrinterApplication;
 import com.industry.printer.Utils.Debug;
+import com.industry.printer.Utils.ExportLog2Usb;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -102,6 +103,9 @@ public class Hp22mm {
     static public native int startPrint();
     static public native int stopPrint();
 // End of H.M.Wang 2026-10-16 增加开始打印和停止打印接口，当前只设置打印中的标识，EnableWarming仍然由源路径设置
+// H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
+    static public native int shutdown();
+// End of H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
 
 //    static public native String startPrint();
 //    static public native String dumpRegisters();
@@ -156,7 +160,7 @@ public class Hp22mm {
     private static final int REG32_CLOCK = 32;              // Read Only
     private static final int REG33_READY = 33;
 
-    private static boolean mIDSInitialized = false;
+    public static boolean mIDSInitialized = false;
 
     public static boolean THIRD_PARTY_PROGRAMER = false;        // true:第三方墨盒墨袋编程专用apk; false:正常apk
 // H.M.Wang 2026-8-10 增加一个保存超时状态的变量，当发生超时时=1，初始状况=0
@@ -186,6 +190,8 @@ public class Hp22mm {
             } else {
                 Debug.d(TAG, "ids_get_supply_status succeeded\n");
             }
+            ExportLog2Usb.writeHp22mmErrLog(ids_get_supply_status_info());
+
             mIDSInitialized = true;
         }
 
@@ -292,6 +298,11 @@ if(!THIRD_PARTY_PROGRAMER) {
 // End of H.M.Wang 2026-10-16 初始化阶段上电成功后就断电，然后在开始打印时再上电
             }
 // End of H.M.Wang 2024-9-26 暂时改为初始化的时候打印头上电
+            pd_sc_get_info(penIdxs[i]);
+            ExportLog2Usb.writeHp22mmErrLog("=== Pen" + penIdxs[i] + " ===");
+            ExportLog2Usb.writeHp22mmErrLog(pd_sc_get_info_info());
+            pd_sc_get_status(penIdxs[i]);
+            ExportLog2Usb.writeHp22mmErrLog(pd_sc_get_status_info());
         }
 
 // H.M.Wang 2025-2-17 上电后停止加热，只有开始打印后再加热

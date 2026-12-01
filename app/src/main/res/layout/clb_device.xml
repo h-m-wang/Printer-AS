@@ -170,7 +170,7 @@
                         android:gravity="center"
                         android:textSize="24sp"
                         android:textColor="@color/ctrl_btn_print_selector"
-                        android:background="@drawable/bg_small_button"
+                        android:background="@drawable/bg_small_button_selected"
                         android:text="Remote" />
                     <TextView
                         android:id="@+id/btn_open_local_settings"
@@ -219,6 +219,28 @@
                         android:background="@drawable/bg_small_button"
                         android:text="Download APK Log" />
                     <TextView
+                        android:id="@+id/btn_download_imglog"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Download Kernel Log" />
+                    <TextView
+                        android:id="@+id/btn_download_hp22mmerrlog"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_margin="5dp"
+                        android:padding="20dp"
+                        android:gravity="center"
+                        android:textSize="24sp"
+                        android:textColor="@color/ctrl_btn_print_selector"
+                        android:background="@drawable/bg_small_button"
+                        android:text="Download Hp22mm Error Log" />
+                    <TextView
                         android:id="@+id/btn_upgrade_apk"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -228,7 +250,7 @@
                         android:textSize="24sp"
                         android:textColor="@color/ctrl_btn_print_selector"
                         android:background="@drawable/bg_small_button"
-                        android:text="Upgrade APK" />
+                        android:text="Upgrade APK(A133 only)" />
                     <TextView
                         android:id="@+id/btn_upgrade_fpga_ko"
                         android:layout_width="match_parent"
@@ -290,13 +312,16 @@
                 android:id="@+id/progress_area"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_margin="10dp"
+                android:padding="10dp"
                 android:visibility="gone"
                 android:background="#88FFFFFF"
                 android:layout_gravity="center"
                 android:orientation="vertical" >
                 <FrameLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" >
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center" >
                     <ProgressBar
                         android:id="@+id/processing"
                         android:layout_width="wrap_content"
@@ -321,18 +346,24 @@
                     android:textColor="@color/black"
                     android:text="" />
             </LinearLayout>
-            <TextView
-                android:id="@+id/alert_message"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_margin="10dp"
-                android:padding="10dp"
-                android:layout_gravity="center"
-                android:visibility="gone"
-                android:background="@color/red"
-                android:textSize="18sp"
-                android:textColor="@color/black"
-                android:text="Error Message" />
+            <RelativeLayout
+                android:id="@+id/alert_message_area"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" >
+                <TextView
+                    android:id="@+id/alert_message"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_margin="10dp"
+                    android:padding="20dp"
+                    android:layout_centerVertical="true"
+                    android:gravity="center"
+                    android:background="@drawable/clb_alert_normal"
+                    android:textSize="18sp"
+                    android:textColor="@color/black"
+                    android:text="Error Message" />
+            </RelativeLayout>
         </FrameLayout>
 
         <LinearLayout

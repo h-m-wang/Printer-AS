@@ -87,6 +87,7 @@ import com.industry.printer.Collaboration.CLBS_SlaveManager;
 import com.industry.printer.Constants.Constants;
 import com.industry.printer.FileFormat.QRReader;
 import com.industry.printer.FileFormat.SystemConfigFile;
+import com.industry.printer.PHeader.PrinterNozzle;
 import com.industry.printer.Server1.Server1MainWindow;
 import com.industry.printer.Utils.ConfigPath;
 import com.industry.printer.Utils.Configs;
@@ -113,6 +114,7 @@ import com.industry.printer.ui.CustomerDialog.ImportDialog.IListener;
 import com.industry.printer.ui.CustomerDialog.LoadingDialog;
 import com.industry.printer.ui.CustomerDialog.PWConfirmDialog;
 import com.industry.printer.ui.CustomerDialog.ScreenSaveDialog;
+import com.industry.printer.ui.ShutdownPrompWindow;
 import com.industry.printer.ui.Test.TestMain;
 import com.printer.corelib.JarTest;
 
@@ -385,6 +387,18 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 			}, 500);
 		}
 // End of H.M.Wang 2025-9-9 追加模式5，支持从网络获取全部打印数据，通过界面选择
+// H.M.Wang 2026-11-27 当打印头类型为22mm或者108mm的时候，显示一个用户区，在该区域显示一个Shutdown的按键，当这个按键被点击的时候，在提示用户后，进入屏幕全黑的状态，再次状态下，双击则返回正常显示状态
+		if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_108MM ||
+		   SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_22MM ||
+		   SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_22MMX2) {
+			mRadioCustom.post(new Runnable() {
+				@Override
+				public void run() {
+					mRadioCustom.setVisibility(View.VISIBLE);
+				}
+			});
+		}
+// End of H.M.Wang 2026-11-27 当打印头类型为22mm或者108mm的时候，显示一个用户区，在该区域显示一个Shutdown的按键，当这个按键被点击的时候，在提示用户后，进入屏幕全黑的状态，再次状态下，双击则返回正常显示状态
 // End of H.M.Wang 2025-9-11 将模式5的开始显示开关从ControlTabActivity类中的点按Print按键启动改为这里启动
 		if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_7) {
 			mRadioCustom.post(new Runnable() {
@@ -427,18 +441,21 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 						ConnectivityManager manager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
 						NetworkInfo activeNetwork = manager.getActiveNetworkInfo();
 						if (activeNetwork != null && activeNetwork.isConnected()) {
-							String ip = "175.170.155.72";		// 模式5的网络地址
-							int timeout = 3000; // 超时时间（毫秒）
+							if (SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_5) {
+								String ip = "175.170.155.72";        // 模式5的网络地址
 
 //							InetAddress address = InetAddress.getByName(ip);
 //							boolean reachable = address.isReachable(timeout);
-							Process p = Runtime.getRuntime().exec("ping -c 1 -W 1 " + ip);
+								Process p = Runtime.getRuntime().exec("ping -c 1 -W 30 " + ip);
 
-							if (p.waitFor() == 0) {
-								mNeedAlarm = true;
-								mHander.sendEmptyMessage(MainActivity.NET_CONNECTED);
+								if (p.waitFor() == 0) {
+									mHander.sendEmptyMessage(MainActivity.NET_CONNECTED);
+								} else {
+									mNeedAlarm = true;
+									mHander.sendEmptyMessage(MainActivity.NET_DISCONNECTED);
+								}
 							} else {
-								mHander.sendEmptyMessage(MainActivity.NET_DISCONNECTED);
+								mHander.sendEmptyMessage(MainActivity.NET_CONNECTED);
 							}
 						} else {
 							mHander.sendEmptyMessage(MainActivity.NET_DISCONNECTED);
@@ -809,6 +826,14 @@ public class MainActivity extends Activity implements OnCheckedChangeListener, O
 						emw.show(mRadioCtl);
 					}
 // End of H.M.Wang 2025-9-11 将模式5的开始显示开关从ControlTabActivity类中的点按Print按键启动改为这里启动
+// H.M.Wang 2026-11-27 当打印头类型为22mm或者108mm的时候，显示一个用户区，在该区域显示一个Shutdown的按键，当这个按键被点击的时候，在提示用户后，进入屏幕全黑的状态，再次状态下，双击则返回正常显示状态
+					if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_108MM ||
+					   SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_22MM ||
+					   SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_22MMX2) {
+						ShutdownPrompWindow spWin = ShutdownPrompWindow.getInstance(mActivity);
+						spWin.show(mRadioCtl);
+					}
+// End of H.M.Wang 2026-11-27 当打印头类型为22mm或者108mm的时候，显示一个用户区，在该区域显示一个Shutdown的按键，当这个按键被点击的时候，在提示用户后，进入屏幕全黑的状态，再次状态下，双击则返回正常显示状态
 // H.M.Wang 2026-2-7 增加模式6，宝桥特殊功能
 					if(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_USER_MODE) == SystemConfigFile.USER_MODE_6) {
 						MainFunc mf = MainFunc.getInstance(mContext);

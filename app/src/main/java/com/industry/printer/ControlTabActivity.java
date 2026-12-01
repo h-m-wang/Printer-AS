@@ -979,9 +979,9 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 // H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 		if(SystemConfigFile.getInstance(mContext).getParam(89) == 1 ||
 		   SystemConfigFile.getInstance(mContext).getParam(89) == 2) {
-			CLBS_SlaveManager mCLBSlaveManager;
-			mCLBSlaveManager = new CLBS_SlaveManager(mContext, this);
-			mCLBSlaveManager.start();
+			CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+			aCLBSlaveManager.setControlTabActivityHandler(mHandler);
+			aCLBSlaveManager.start();
 		}
 // End of H.M.Wang 2026-11-9 启动多机协同的控制器端程序
 		refreshCount();
@@ -1182,7 +1182,7 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 // H.M.Wang 2020-9-28 追加一个心跳协议
 		mLastHeartBeat = System.currentTimeMillis();
 		mHeartBeatTimer = new Timer();
-		mHeartBeatTimer.scheduleAtFixedRate(new TimerTask() {
+		mHeartBeatTimer.schedule(new TimerTask() {
 			@Override
 			public void run() {
 				if(mSysconfig.getParam(SystemConfigFile.INDEX_DATA_SOURCE) == SystemConfigFile.DATA_SOURCE_LAN_HEART) {
@@ -2539,12 +2539,16 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 							mSysconfig.getParam(SystemConfigFile.INDEX_HEAD_TYPE) != PrinterNozzle.MessageType.NOZZLE_INDEX_22MMX2 &&
 							mSysconfig.getParam(SystemConfigFile.INDEX_HEAD_TYPE) != PrinterNozzle.MessageType.NOZZLE_INDEX_108MM) {
 							handleError(R.string.str_unsupported_headtype, pcMsg);
+							CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+							aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_unsupported_headtype));
 						}
 					} else {
 						if(mSysconfig.getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_22MM ||
 							mSysconfig.getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_22MMX2 ||
 							mSysconfig.getParam(SystemConfigFile.INDEX_HEAD_TYPE) == PrinterNozzle.MessageType.NOZZLE_INDEX_108MM) {
 							handleError(R.string.str_unsupported_headtype, pcMsg);
+							CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+							aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_unsupported_headtype));
 						}
 					}
 // End of H.M.Wang 2026-7-30 当img是22mm时，选择了22mm及108mm以外的打印头，或者img是22mm以外时，打印头选择了22mm或者108mm是报错，不能打印
@@ -2621,6 +2625,8 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 */
 // End of H.M.Wang 2025-12-9 将大字机的判断集中到类rinterNozzle中
 							handleError(R.string.str_print_thread_create_err, pcMsg);
+							CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+							aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_print_thread_create_err));
 							break;
 						}
 					}
@@ -2632,6 +2638,8 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 // End of H.M.Wang 2026-1-6 如果是鸡蛋机就不检查锁值合法性
 						if (!checkRfid()) {
 							handleError(R.string.str_toast_no_ink, pcMsg);
+							CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+							aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_toast_no_ink));
 							return;
 						}
 					}
@@ -2639,6 +2647,8 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 
 					if (mObjPath == null || mObjPath.isEmpty()) {
 						handleError(R.string.str_toast_no_message, Constants.pcErr(pcMsg));
+						CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+						aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_toast_no_message));
 						break;
 					}
 					// reset value of counter object to system config value
@@ -2663,6 +2673,8 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 					DataTask task = tasks.get(0);
 					if (!task.mTask.isPrintable()) {
 						handleError(task.mTask.unPrintableTips(), pcMsg);
+						CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+						aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_toast_no_bin));
 						break;
 					}
 
@@ -2698,11 +2710,15 @@ public class ControlTabActivity extends Fragment implements OnClickListener, Ink
 
 					if (!mDTransThread.launch(mContext)) {
 						handleError(R.string.str_toast_no_bin, pcMsg);
+						CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+						aCLBSlaveManager.sendPrintResponse(false, mContext.getString(R.string.str_toast_no_bin));
 						break;
 					}
 					switchState(STATE_PRINTING);
 					Debug.d(TAG, "--->finish ThreadId=" + Thread.currentThread().getId());
 					handlerSuccess(R.string.str_print_startok, pcMsg);
+					CLBS_SlaveManager aCLBSlaveManager = CLBS_SlaveManager.getInstance(mContext);
+					aCLBSlaveManager.sendPrintResponse(true, mContext.getString(R.string.str_print_startok));
 // H.M.Wang 2025-11-17 修改剩余次数的计数方法，取消原来的=R*T+C的计算方法(R:锁值，T:阈值，C阈值内剩余次数)，改为开始打印时计算一次，以后每次打印减1
 					for(int i=0; i<mRemainCount.length; i++) mRemainCount[i] = 0;
 // End of H.M.Wang 2025-11-17 修改剩余次数的计数方法，取消原来的=R*T+C的计算方法(R:锁值，T:阈值，C阈值内剩余次数)，改为开始打印时计算一次，以后每次打印减1

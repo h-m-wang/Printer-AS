@@ -3,7 +3,7 @@ package com.industry.printer.Collaboration;
 import com.industry.printer.R;
 import com.industry.printer.Utils.Configs;
 
-public class CLB_Contants {
+public class CLB_Constants {
     public final static int PORT = 4551;           // port number;
 
     public final static String ERR_DISCONNECTED = "Connection broken";
@@ -14,9 +14,29 @@ public class CLB_Contants {
     public final static String CMD_GET_PRINTER_DATA = "GetPrinterData";
     public final static String CMD_GET_MSG_LIST = "GetMessageList";
     public final static String CMD_GET_MSG_PREVIEW = "GetMessagePreview";
+    public final static String CMD_SEND_MESSAGE = "SendFile";
     public final static String CMD_SEL_MSG = "SelectMessage";
+    public final static String CMD_GET_SETTINGS = "GetSettings";
+    public final static String CMD_SEND_SETTINGS = "SendSettings";
+    public final static String CMD_DOWNLOAD_APKLOG = "DownloadApkLog";
+    public final static String CMD_DOWNLOAD_IMGLOG = "DownloadImgLog";
+    public final static String CMD_DOWNLOAD_HP22MMERRLOG = "DownloadHp22mmErrLog";
+    public final static String CMD_UPGRADE_APK = "UpgradeAPK";
+    public final static String CMD_UPGRADE_FPGA_KO = "UpgradeFpgaKO";
+    public final static String CMD_UPGRADE_GPIO_KO = "UpgradeGpioKO";
+    public final static String CMD_START_PRINT = "StartPrint";
+    public final static String CMD_STOP_PRINT = "StopPrint";
 
-    public final static int SOCKET_BUFFER_SIZE = 8192;
+    public final static String JSON_CMD = "Cmd";
+    public final static String JSON_PARAM1 = "Param1";
+    public final static String JSON_PARAM2 = "Param2";
+    public final static String JSON_FROM = "From";
+    public final static String JSON_TO_ID = "ToID";
+    public final static String JSON_TO_ADDRESS = "ToAddr";
+    public final static String RESULT_OK = "Done";
+    public final static String RESULT_FAILED = "Failed";
+
+    public final static int SOCKET_BUFFER_SIZE = 8192*4;
 
     public final static String[] StatusKeys = new String[] {
             "Status",
@@ -185,5 +205,5 @@ public class CLB_Contants {
     public final static String JSON_TAG_CURRENT_MSG = "CurMsg";
     public final static String JSON_TAG_MSG_LIST = "MsgList";
     public final static String JSON_TAG_FILESIZE = "FileSize";
-    public final static String PreviewTmpPath = Configs.CONFIG_PATH_FLASH + "/tmp";
+    public final static String CollaborationWorkPath = Configs.CONFIG_PATH_FLASH + "/clb";
 }

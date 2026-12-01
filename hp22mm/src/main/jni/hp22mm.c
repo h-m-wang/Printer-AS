@@ -22,14 +22,55 @@
 #include "hp22mm.h"
 #include "common.h"
 #include "ids.h"
+#include "oem_lib.h"
 
 #ifdef __cplusplus
 extern "C"
 {
 #endif
 
-#define VERSION_CODE                            "1.0.233"
+#define VERSION_CODE                            "1.0.252"
 
+// 1.0.252 2026-11-30
+// 再次关闭Uart切换PE4的log输出
+// 1.0.251 2026-11-30
+// 增加一个关机命令，用来将所有初始化状态清空，然后重新初始化
+// 1.0.250 2026-11-30
+// 再次打开Uart切换PE4的log输出，看看是否又是切换PE4无效
+// 1.0.249 2026-11-29
+// 1. 暂时取消在 ids_get_supply_status_info 函数时对于ResetMCU的调用
+// 2. 修改ids_get_supply_status_info的返回信息，由原来节选部分内容修改为返回全部数据（包括SupplyID，SupplyInfo及SupplyStatus）的数据，即可以显示在测试页面，也可以输出到hp22mmerrlog文件中
+// 3. 修改pd_sc_get_info_info及pd_sc_get_status_info函数的返回信息，原则同上条
+// 1.0.248 2026-11-27
+// 将1.0.247的操作移植 ids_get_supply_status_info 函数，这样只有测试页面才能够调起
+// 1.0.247 2026-11-27
+// 取消1.0.246的修改，临时增加在ids_get_supply_status调用时，做一次ResetMCU，并且重新设置串口连接
+// 1.0.246 2026-11-26
+// 放开UART切换PE4的log输出
+// 1.0.245 2026-11-26
+// 在monitorThread中，输出ids_get_supply_status函数读取的ids的状态值，以备后续查验
+// 1.0.244 2026-11-25
+// 取消 1.0.243 的修改
+// 1.0.243 2026-11-25
+// 取消1.0.239-1.0.242的尝试性修改，改为在GPIOInit函数中，先执行一次ResetMCU
+// 1.0.242 2026-11-25
+// 去掉 ResetMCU，只留GPIOInit
+// 1.0.241 2026-11-25
+// 伴随着执行ResetMCU，在执行一个GPIOInit，看看是否还出现超时
+// 1.0.240 2026-11-25
+// 取消1.0.239，改为在守护线程的气压维护流程中，执行ResetMCU（每隔2s）
+// 1.0.239 2026-11-25
+// 在IDS_Init初始化完成后，执行3次ResetMCU，每次之间间隔5秒，然后继续后续处理
+// 1.0.238 2026-11-20
+// 取消1.0.236和1.0.237的修改，恢复到1.0.235的内容
+// 1.0.237 2026-11-20
+// 放开ResetMCU的出入口log输出
+// 1.0.236 2026-11-20
+// 临时在开始打印时，调用一下ResetMCU，看看能否重新上电
+// 1.0.235 2026-11-17
+// 暂时输出 ADCGetPressurePSI 的读值和标准值的对比
+// 1.0.234 2026-11-17
+// 暂时放开ADCGetPressurePSI函数的出入口log输出，确认检测到的情况
 // 1.0.233 2026-11-3
 // 修改保存和读取锁值备份保存的功能
 // 1.0.232 2026-11-3
@@ -829,10 +870,12 @@ void *monitorThread(void *arg) {
         RunningState[PEN0_STATE] = STATE_VALID;
         RunningState[PEN1_STATE] = STATE_VALID;
         if(Air_Pump_State == AIR_STATE_PUMPED) {
-            if(ADCGetPressurePSI(sIdsIdx) < PRESSURE_OK_LINE * 0.5) {
+            float press = ADCGetPressurePSI(sIdsIdx);
+            LOGE("[Async] ADCGetPressurePSI = %f, PRESSURE_OK_LINE * 0.5 = %f\n", press, PRESSURE_OK_LINE * 0.5);
+            if(press < PRESSURE_OK_LINE * 0.5) {
 //            if (IDS_GPIO_ReadBit(sIdsIdx, GPIO_I_AIR_PRESS_LOW)) {
                 sprintf(ERR_STRING, "ERROR: Air press low\n");
-                LOGE("[Async]WARNING: Air press low. %f\n", ADCGetPressurePSI(sIdsIdx));
+                LOGE("[Async]WARNING: Air press low. %f\n", press);
                 RunningState[IDS_STATE] = STATE_INVALID;
                 Air_Pump_State = AIR_STATE_LAUNCH_PUMP;
             }
@@ -890,6 +933,7 @@ void *monitorThread(void *arg) {
 //            continue;
 // End of H.M.Wang 2026-9-16 取消该操作，否则可能不会发生握手
         }
+        LOGD("[Async]supply_status(ids_index=%d) state=%d,status_bits=0X%08x, consumed_volume=%d\n", sIdsIdx, supply_status.state, supply_status.status_bits, supply_status.consumed_volume);
 
 // H.M.Wang 2026-11-3 取消不守护的处理，改为非打印状态也守护
 // H.M.Wang 2026-10-16 当不处于打印状态时，打印头不上电，因此不再维护打印头的状态，包括与IDS的握手
@@ -1154,6 +1198,11 @@ JNIEXPORT jint JNICALL Java_com_StopPrint(JNIEnv *env, jclass arg) {
     return 0;
 }
 // End of H.M.Wang 2026-10-16 增加开始打印和停止打印接口，当前只设置打印中的标识，EnableWarming仍然由源路径设置
+
+JNIEXPORT jint JNICALL Java_com_Shutdown(JNIEnv *env, jclass arg) {
+    ShutdownSystem();
+    return 0;
+}
 
 JNIEXPORT jint JNICALL Java_com_StartMonitor(JNIEnv *env, jclass arg) {
     CancelMonitor = false;
@@ -1451,6 +1500,12 @@ JNIEXPORT jint JNICALL Java_com_hp22mm_init_ids(JNIEnv *env, jclass arg, jint id
     sIdsIdx = idsIndex;
 
     RunningState[IDS_STATE] = STATE_INVALID;
+
+    if (IDS_Init(sIdsIdx, IDSCallback)) {
+        LOGE("IDS_Init failed\n");
+        return -1;
+    }
+
     ids_r = ids_lib_init();
     if (ids_check("ids_lib_init", ids_r)) return -1;
     ids_r = ids_init(IDS_INSTANCE);
@@ -1466,10 +1521,6 @@ JNIEXPORT jint JNICALL Java_com_hp22mm_init_ids(JNIEnv *env, jclass arg, jint id
             ids_sys_info.bootload_major, ids_sys_info.bootload_minor,
             ids_sys_info.board_id);
 
-    if (IDS_Init(sIdsIdx, IDSCallback)) {
-        LOGE("IDS_Init failed\n");
-        return -1;
-    }
     RunningState[IDS_STATE] = STATE_VALID;
     return 0;
 }
@@ -1645,11 +1696,6 @@ JNIEXPORT jint JNICALL Java_com_ids_get_supply_status(JNIEnv *env, jclass arg) {
         LOGD("supply_id.mfg_sec = 0x%02X\n", supply_id.mfg_sec);                     /**< Dry cartridge manufacture second (0-59). */
         LOGD("supply_id.mfg_pos = 0x%02X\n", supply_id.mfg_pos);                     /**< Dry cartridge manufacture position. */
 
-        LOGD("============= SupplyStatus =============\n");
-        LOGD("supply_status.state = 0x%02X\n", supply_status.state);                 /**< Non-zero indicates Out of ink. */
-        LOGD("supply_status.status_bits = 0x%02X\n", supply_status.status_bits);     /**< Bits set to indicate various conditions */
-        LOGD("supply_status.consumed_volume = 0x%04X\n", supply_status.consumed_volume); /**< Consumed ink volume (10ths of ml). */
-
         LOGD("============= SupplyInfo =============\n");
         LOGD("supply_info.mfg_site = 0x%02X\n", supply_info.mfg_site);               /**< Ink fill site. */
         LOGD("supply_info.mfg_line = 0x%02X\n", supply_info.mfg_line);               /**< Ink fill line. */
@@ -1671,12 +1717,102 @@ JNIEXPORT jint JNICALL Java_com_ids_get_supply_status(JNIEnv *env, jclass arg) {
         LOGD("supply_info.ink_family = 0x%02X\n", supply_info.ink_family);           /**< Ink family. */
         LOGD("supply_info.ink_member = 0x%04X\n", supply_info.ink_member);           /**< Ink family member. */
         LOGD("supply_info.ink_revision = 0x%02X\n", supply_info.ink_revision);       /**< Ink revision. */
+
+        LOGD("============= SupplyStatus =============\n");
+        LOGD("supply_status.state = 0x%02X\n", supply_status.state);                 /**< Non-zero indicates Out of ink. */
+        LOGD("supply_status.status_bits = 0x%02X\n", supply_status.status_bits);     /**< Bits set to indicate various conditions */
+        LOGD("supply_status.consumed_volume = 0x%04X\n", supply_status.consumed_volume); /**< Consumed ink volume (10ths of ml). */
     }
 
     return 0;
 }
 
 JNIEXPORT jstring JNICALL Java_com_ids_get_supply_status_info(JNIEnv *env, jclass arg) {
+//    LOGD("ResetMCU\n");
+//    ResetMCU(sIdsIdx);
+//    LOGD("oem_shutdown\n");
+//    oem_shutdown(IDS_INSTANCE);
+//    usleep(10*1000);
+//    LOGD("oem_init\n");
+//    oem_init(IDS_INSTANCE);
+//    usleep(10*1000);
+
+    char retString[2048];
+    char tmpString[96];
+
+    memset(retString, 0x00, 2048);
+    strcat(retString, "=== Supply ID ===");
+    sprintf(tmpString, "supply_id.mfg_site = 0x%02X\n", supply_id.mfg_site);                   /**< Dry cartridge manufacture site. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_line = 0x%02X\n", supply_id.mfg_line);                   /**< Dry cartridge manufacture line. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_year = 0x%04X\n", supply_id.mfg_year);                   /**< Dry cartridge manufacture year (e.g. 2018). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_woy = 0x%02X\n", supply_id.mfg_woy);                     /**< Dry cartridge manufacture week of year (1-52). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_dow = 0x%02X\n", supply_id.mfg_dow);                     /**< Dry cartridge manufacture day of week (0-6 = Sunday-Saturday). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_hour = 0x%02X\n", supply_id.mfg_hour);                   /**< Dry cartridge manufacture hour (0-23). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_min = 0x%02X\n", supply_id.mfg_min);                     /**< Dry cartridge manufacture minute (0-59). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_sec = 0x%02X\n", supply_id.mfg_sec);                     /**< Dry cartridge manufacture second (0-59). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_id.mfg_pos = 0x%02X\n", supply_id.mfg_pos);                     /**< Dry cartridge manufacture position. */
+    strcat(retString, tmpString);
+
+    strcat(retString, "=== Supply Info ===");
+    sprintf(tmpString, "supply_info.mfg_site = 0x%02X\n", supply_info.mfg_site);               /**< Ink fill site. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_line = 0x%02X\n", supply_info.mfg_line);               /**< Ink fill line. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_year = 0x%04X\n", supply_info.mfg_year);               /**< Ink fill year (e.g. 2018). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_woy = 0x%02X\n", supply_info.mfg_woy);                 /**< Ink fill week of year (1-52). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_dow = 0x%02X\n", supply_info.mfg_dow);                 /**< Ink fill day of week (0-6 = Sunday-Saturday). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_hour = 0x%02X\n", supply_info.mfg_hour);               /**< Ink fill hour (0-23). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_min = 0x%02X\n", supply_info.mfg_min);                 /**< Ink fill minute (0-59). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_sec = 0x%02X\n", supply_info.mfg_sec);                 /**< Ink fill second (0-59). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.mfg_pos = 0x%02X\n", supply_info.mfg_pos);                 /**< Ink fill position. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.sensor_gain = 0x%04X\n", supply_info.sensor_gain);         /**< PILS sensor gain (mV/PSI * 100). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.ink_density = 0x%04X\n", supply_info.ink_density);         /**< Ink density (g/ml * 1000). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.usable_vol = 0x%04X\n", supply_info.usable_vol);           /**< Usable ink volume (10ths of ml). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.insert_count = 0x%02X\n", supply_info.insert_count);       /**< Insertion count for this cartridge. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.ext_oem_id = 0x%02X\n", supply_info.ext_oem_id);           /**< Extended OEM ID. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.hp_oem_designate = 0x%02X\n", supply_info.hp_oem_designate);   /**< HP/OEM ink designator. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.formulator_id = 0x%02X\n", supply_info.formulator_id);     /**< Ink formulator ID. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.ink_vehicle = 0x%02X\n", supply_info.ink_vehicle);         /**< Ink vehicle. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.ink_family = 0x%02X\n", supply_info.ink_family);           /**< Ink family. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.ink_member = 0x%04X\n", supply_info.ink_member);           /**< Ink family member. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_info.ink_revision = 0x%02X\n", supply_info.ink_revision);       /**< Ink revision. */
+    strcat(retString, tmpString);
+
+    strcat(retString, "=== Supply Status ===");
+    sprintf(tmpString, "supply_status.state = 0x%02X\n", supply_status.state);                 /**< Non-zero indicates Out of ink. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_status.status_bits = 0x%02X\n", supply_status.status_bits);     /**< Bits set to indicate various conditions */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "supply_status.consumed_volume = 0x%04X\n", supply_status.consumed_volume); /**< Consumed ink volume (10ths of ml). */
+    strcat(retString, tmpString);
+
+    return (*env)->NewStringUTF(env, retString);
+/*
     char strTemp[256];
 
     sprintf(strTemp,"ID = %s\nState = %d\nOut of Ink = %s\nAltered = %s\nExpired = %s\nFaulty = %s\nConsumed vol = %.1f\nUsable vol = %.1f\nSensor gain = %.1f\nInk density = %.1f",
@@ -1691,7 +1827,7 @@ JNIEXPORT jstring JNICALL Java_com_ids_get_supply_status_info(JNIEnv *env, jclas
             supply_info.sensor_gain / 100.0,
             supply_info.ink_density / 1000.0);
 
-    return (*env)->NewStringUTF(env, strTemp);
+    return (*env)->NewStringUTF(env, strTemp);*/
 }
 
 JNIEXPORT jint JNICALL Java_com_pd_get_print_head_status(JNIEnv *env, jclass arg, jint penIndex) {
@@ -1788,7 +1924,44 @@ JNIEXPORT jint JNICALL Java_com_pd_sc_get_status(JNIEnv *env, jclass arg, jint p
 }
 
 JNIEXPORT jstring JNICALL Java_com_pd_sc_get_status_info(JNIEnv *env, jclass arg) {
-    char strTemp[1024];
+    char retString[1024];
+    char tmpString[256];
+
+    memset(retString, 0x00, 1024);
+    sprintf(tmpString, "out_of_ink : %s\n", (pd_sc_status.out_of_ink ? "out of ink" : "Not out of ink"));     /**< Out of ink. Used only in the case of single-use printheads. 0 = Not out of ink, 1 = out of ink */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "purge_complete_slot_a : %s\n", (pd_sc_status.purge_complete_slot_a ? "Purge completed" : "Purge not completed")); /**< Shipping fluid Purge complete for slot A. 0 = Purge not complete, 1 = Purge completed */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "purge_complete_slot_b : %s\n", (pd_sc_status.purge_complete_slot_b ? "Purge completed" : "Purge not completed")); /**< Shipping fluid Purge complete for slot B. 0 = Purge not complete, 1 = Purge completed */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "purge_complete_mark_oem : %d\n", pd_sc_status.purge_complete_mark_oem); /**< Purge completion mark written in OEM area. 1:SlotA done, 2:SlotB done, 3:Both done */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "altered_ph_detected_slot_a : %s\n", (pd_sc_status.altered_ph_detected_slot_a ? "Altered printhead detected" : "Altered printhead not detected")); /**< Altered Printhead detected on slot A. 0 = Altered printhead not detected, 1 = Altered printhead detected */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "altered_ph_detected_slot_b : %s\n", (pd_sc_status.altered_ph_detected_slot_b ? "Altered printhead detected" : "Altered printhead not detected")); /**< Altered Printhead detected on slot A. 0 = Altered printhead not detected, 1 = Altered printhead detected */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "altered_supply_detected_slot_a : %s\n", (pd_sc_status.altered_supply_detected_slot_a ? "Altered supply detected" : "Altered supply not detected")); /**< Altered supply detected on slot A. 0 = Altered supply not detected, 1 = Altered supply detected */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "altered_supply_detected_slot_b : %s\n", (pd_sc_status.altered_supply_detected_slot_b ? "Altered supply detected" : "Altered supply not detected")); /**< Altered supply detected on slot A. 0 = Altered supply not detected, 1 = Altered supply detected */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "faulty_replace_immediately : %s\n", (pd_sc_status.faulty_replace_immediately ? "Faulty printhead replace immediately" : "OK"));     /**< Faulty printhead. 0 = OK, 1 = Faulty printhead replace immediately */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "pen_short_detected_slot_a : %s\n", (pd_sc_status.pen_short_detected_slot_a ? "Pen short detected" : "No short")); /**< Pen short short for slot A. 0 = No short, 1 = Pen short detected */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "pen_short_detected_slot_b : %s\n", (pd_sc_status.pen_short_detected_slot_b ? "Pen short detected" : "No short")); /**< Pen short short for slot B. 0 = No short, 1 = Pen short detected */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "expired_supply_slot_a : %s\n", (pd_sc_status.expired_supply_slot_a ? "Expired supply" : "Not expired supply")); /**< Expired supply for slot A. 0 = Not expired supply, 1 = Expired supply */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "expired_supply_slot_b : %s\n", (pd_sc_status.expired_supply_slot_b ? "Expired supply" : "Not expired supply")); /**< Expired supply for slot B. 0 = Not expired supply, 1 = Expired supply */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "crtdg_insertion_count = 0x%02X\n", pd_sc_status.crtdg_insertion_count);       /**< Cartridge insertion count */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "last_failure_code = 0x%02X\n", pd_sc_status.last_failure_code);       /**< Last failure code */
+    strcat(retString, tmpString);
+
+    return (*env)->NewStringUTF(env, retString);
+
+/*    char strTemp[1024];
 
     sprintf(strTemp,
             "Slot A = %s\nSlot B = %s\nOEM Purge Mark - %d (1:SlotA done; 2:SlotB done; 3:Both done)\nFaulty = %s",
@@ -1797,7 +1970,7 @@ JNIEXPORT jstring JNICALL Java_com_pd_sc_get_status_info(JNIEnv *env, jclass arg
             pd_sc_status.purge_complete_mark_oem,
             (pd_sc_status.faulty_replace_immediately ? "True" : "False"));
 
-    return (*env)->NewStringUTF(env, strTemp);
+    return (*env)->NewStringUTF(env, strTemp);*/
 }
 
 JNIEXPORT jint JNICALL Java_com_pd_sc_get_info(JNIEnv *env, jclass arg, jint penIndex) {
@@ -1833,7 +2006,6 @@ JNIEXPORT jint JNICALL Java_com_pd_sc_get_info(JNIEnv *env, jclass arg, jint pen
     LOGD("ink_family_slota = 0x%04X\n", pd_sc_info.ink_family_slota);                       /**< Ink formulator ID. */
     LOGD("ink_family_member_slota = 0x%04X\n", pd_sc_info.ink_family_member_slota);         /**< Ink family member. */
     LOGD("ink_revision_slota = 0x%02X\n", pd_sc_info.ink_revision_slota);                   /**< Ink revision number. */
-
     LOGD("ink_formulator_id_slotb = 0x%02X\n", pd_sc_info.ink_formulator_id_slotb);         /**< Cartridge Fill tooling process position. */
     LOGD("ink_vehicle_slotb = 0x%02X\n", pd_sc_info.ink_vechicle_slotb);                     /**< ink vehicle type. */
     LOGD("ink_family_slotb = 0x%04X\n", pd_sc_info.ink_family_slotb);                       /**< Ink formulator ID. */
@@ -1901,7 +2073,174 @@ JNIEXPORT jint JNICALL Java_com_pd_sc_get_info(JNIEnv *env, jclass arg, jint pen
 }
 
 JNIEXPORT jstring JNICALL Java_com_pd_sc_get_info_info(JNIEnv *env, jclass arg) {
-    char strTemp[1024];
+    char retString[3072];
+    char tmpString[256];
+
+    memset(retString, 0x00, 3072);
+    strcat(retString, "=== PD SmartCard Info ===");
+    sprintf(tmpString, "max_usable_slot_volume = 0x%04X\n", pd_sc_info.max_usable_slot_volume);           /**< Usable volume per slot in ml */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "column_spacing_slota_ldw = 0x%02X\n", pd_sc_info.column_spacing_slota_ldw);       /**< column-to-column spacing in 1/2400th of an inch */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "column_spacing_slota_hdw = 0x%02X\n", pd_sc_info.column_spacing_slota_hdw);       /**< column-to-column spacing in 1/2400th of an inch */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "column_spacing_slotb_ldw = 0x%02X\n", pd_sc_info.column_spacing_slotb_ldw);       /**< column-to-column spacing in 1/2400th of an inch */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "column_spacing_slotb_hdw = 0x%02X\n", pd_sc_info.column_spacing_slotb_hdw);       /**< column-to-column spacing in 1/2400th of an inch */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "pen_serial_num1 = 0x%08X\n", pd_sc_info.pen_serial_num1);                         /**< Pen serial number 1 */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "pen_serial_num2 = 0x%08X\n", pd_sc_info.pen_serial_num2);                         /**< Pen serial number 2 */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "ctrdg_fill_site_id = 0x%02X\n", pd_sc_info.ctrdg_fill_site_id);                   /**< Cartridge Fill manufacturer location identifier. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_line = 0x%02X\n", pd_sc_info.ctrdg_fill_line);                         /**< Cartridge Fill manufacturer line identifier */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_year = 0x%04X\n", pd_sc_info.ctrdg_fill_year);                         /**< Cartridge Fill year (e.g. 2018). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_woy = 0x%02X\n", pd_sc_info.ctrdg_fill_woy);                           /**< Cartridge Fill week of the year (1-52). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_dow = 0x%02X\n", pd_sc_info.ctrdg_fill_dow);                           /**< Cartridge Fill day of week (0-6 = Sunday-Saturday). */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_hour = 0x%02X\n", pd_sc_info.ctrdg_fill_hour);                         /**< Cartridge Fill hour of day. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_min = 0x%02X\n", pd_sc_info.ctrdg_fill_min);                           /**< Cartridge Fill minute of hour. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_sec = 0x%02X\n", pd_sc_info.ctrdg_fill_sec);                           /**< Cartridge Fill second of minute. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_fill_procpos = 0x%02X\n", pd_sc_info.ctrdg_fill_procpos);                   /**< Cartridge Fill tooling process position. */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "ink_formulator_id_slota = 0x%02X\n", pd_sc_info.ink_formulator_id_slota);         /**< Cartridge Fill tooling process position. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_vehicle_slota = 0x%02X\n", pd_sc_info.ink_vehicle_slota);                     /**< ink vehicle type. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_family_slota = 0x%04X\n", pd_sc_info.ink_family_slota);                       /**< Ink formulator ID. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_family_member_slota = 0x%04X\n", pd_sc_info.ink_family_member_slota);         /**< Ink family member. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_revision_slota = 0x%02X\n", pd_sc_info.ink_revision_slota);                   /**< Ink revision number. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_formulator_id_slotb = 0x%02X\n", pd_sc_info.ink_formulator_id_slotb);         /**< Cartridge Fill tooling process position. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_vehicle_slotb = 0x%02X\n", pd_sc_info.ink_vechicle_slotb);                     /**< ink vehicle type. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_family_slotb = 0x%04X\n", pd_sc_info.ink_family_slotb);                       /**< Ink formulator ID. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_family_member_slotb = 0x%04X\n", pd_sc_info.ink_family_member_slotb);         /**< Ink family member. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_revision_slotb = 0x%02X\n", pd_sc_info.ink_revision_slotb);                   /**< Ink revision number. */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "ink_drop_wt_slota_hi = 0x%02X\n", pd_sc_info.ink_drop_wt_slota_hi);               /**< Drop weight(ng) of High Drop Weight Nozzles in Slot A */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_drop_wt_slota_lo = 0x%02X\n", pd_sc_info.ink_drop_wt_slota_lo);               /**< Drop weight(ng) of Low Drop Weight Nozzles in Slot A */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_drop_wt_slotb_hi = 0x%02X\n", pd_sc_info.ink_drop_wt_slotb_hi);               /**< Drop weight(ng) of High Drop Weight Nozzles in Slot B */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_drop_wt_slotb_lo = 0x%02X\n", pd_sc_info.ink_drop_wt_slotb_lo);               /**< Drop weight(ng) of Low Drop Weight Nozzles in Slot B */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_density_slota = %f\n", pd_sc_info.ink_density_slota);                         /**< Ink density in g/ml */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ink_density_slotb = %f\n", pd_sc_info.ink_density_slotb);                         /**< Ink density in g/ml */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "shelf_life_weeks = 0x%02X\n", pd_sc_info.shelf_life_weeks);                       /**< Shelf life of ink in weeks from the time of cartrdige fill */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "shelf_life_days = 0x%02X\n", pd_sc_info.shelf_life_days);                         /**< Shelf life of ink in days from the time of cartrdige fill */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "installed_life_weeks = 0x%02X\n", pd_sc_info.installed_life_weeks);               /**< Installed life of the cartridge in weeks from the time it was first installed in the printer */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "installed_life_days = 0x%02X\n", pd_sc_info.installed_life_days);                 /**< Installed life of the cartridge in days from the time it was first installed in the printer */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "vert_print_usable_ink_wt_slota = %f\n", pd_sc_info.vert_print_usable_ink_wt_slota); /**< Usable ink weight in grams when printing vertically (single-use) */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "horz_print_usable_ink_wt_slota = %f\n", pd_sc_info.horz_print_usable_ink_wt_slota); /**< Usable ink weight in grams when printing horizonally (single-use) */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "vert_print_usable_ink_wt_slotb = %f\n", pd_sc_info.vert_print_usable_ink_wt_slotb); /**< Usable ink weight in grams when printing vertically (single-use) */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "horz_print_usable_ink_wt_slotb = %f\n", pd_sc_info.horz_print_usable_ink_wt_slotb); /**< Usable ink weight in grams when printing horizonally (single-use) */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "operating_temp = 0x%02X\n", pd_sc_info.operating_temp);                             /**< Operating temperature */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "high_temp_warning = 0x%02X\n", pd_sc_info.high_temp_warning);                       /**< Warning temperature */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "max_firing_freq = 0x%02X\n", pd_sc_info.max_firing_freq);                           /**< Maximum firing frequency (KHz) */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "oe_override_percent_slota = 0x%02X\n", pd_sc_info.oe_override_percent_slota);       /**< Over energy percent */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "oe_override_percent_slotb = 0x%02X\n", pd_sc_info.oe_override_percent_slotb);       /**< Over energy percent */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "volt_offset_override_percent = 0x%02X\n", pd_sc_info.volt_offset_override_percent); /**< Voltage offset override percent */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "operating_temp_ovrride = 0x%02X\n", pd_sc_info.operating_temp_ovrride);             /**< Operating Temperature override */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "shf_present_slota = 0x%02X\n", pd_sc_info.shf_present_slota);                       /**< "1" if this printhead was shipped with shipping fluid */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "shf_present_slotb = 0x%02X\n", pd_sc_info.shf_present_slotb);                       /**< "1" if this printhead was shipped with shipping fluid */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "first_platform_mfg_year = 0x%04X\n", pd_sc_info.first_platform_mfg_year);           /**< Printer platform manufacture year (e.g. 2018) in which this cartrdige was first installed. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "first_platform_mfg_woy = 0x%02X\n", pd_sc_info.first_platform_mfg_woy);             /**< Printer platform manufacture week of year (1-52) in which this cartrdige was first installed. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "first_platform_mfg_country = 0x%02X\n", pd_sc_info.first_platform_mfg_country);     /**< Printer platform country of manufacture in which this cartrdige was first installed. */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "first_platform_fw_rev_major = 0x%02X\n", pd_sc_info.first_platform_fw_rev_major);   /**< Printer platform FW major revision into which this cartrdige was first installed */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "first_platform_fw_rev_minor = 0x%02X\n", pd_sc_info.first_platform_fw_rev_minor);   /**< Printer platform FW major revision into which this cartrdige was first installed */
+    strcat(retString, tmpString);
+
+    /* Check the data type */
+    sprintf(tmpString, "first_install_ctrdg_count = 0x%02X\n", pd_sc_info.first_install_ctrdg_count);       /**< number of unique cartridges used on the print platform */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_first_install_year = 0x%04X\n", pd_sc_info.ctrdg_first_install_year);         /**< Year (e.g.2018) in which this cartridge was first installed in a printer platform */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_first_install_woy = 0x%02X\n", pd_sc_info.ctrdg_first_install_woy);           /**< Week of year (1-52) in which this cartridge was first installed in a printer platform */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_first_install_dow = 0x%02X\n", pd_sc_info.ctrdg_first_install_dow);           /**< Day of week (0-6 = Sunday-Saturday) this cartridge was first installed in a printer platform */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ilg_resolution = 0x%02X\n", pd_sc_info.ilg_resolution);                             /**< Ink Level Gauge Resolution */
+    strcat(retString, tmpString);
+
+    /* Check data type */
+    sprintf(tmpString, "ph_orientation = 0x%02X\n", pd_sc_info.ph_orientation);       /**< PH Orientation. 0=Vertical, 1=Horizontal */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "post_purged_ink_family_member_slota = 0x%04X\n", pd_sc_info.post_purged_ink_family_member_slota); /**< Post purged ink family member on slot a */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "post_purged_ink_family_member_slotb = 0x%04X\n", pd_sc_info.post_purged_ink_family_member_slotb); /**< Post purged ink family member on slot b */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ext_oem_id = 0x%02X\n", pd_sc_info.ext_oem_id);       /**< Extended OEM ID */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "single_use = 0x%02X\n", pd_sc_info.single_use);       /**< 0=Single use, 1=Bulk use */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "hp_or_oem_ink_designator_slota = 0x%02X\n", pd_sc_info.hp_or_oem_ink_designator_slota);   /**< 0=OEM Ink, 1=HP Ink */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "hp_or_oem_ink_designator_slotb = 0x%02X\n", pd_sc_info.hp_or_oem_ink_designator_slotb);   /**< 0=OEM Ink, 1=HP Ink */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "regionalization_id = 0x%02X\n", pd_sc_info.regionalization_id);                     /**< Region where this cartridge will be accepted by the printer. */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "drop_weight_cfg_slota = 0x%02X\n", pd_sc_info.drop_weight_cfg_slota);               /**< 0=Single drop weight, 1=Dual drop weight */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "nozzle_density_cfg_slota = 0x%02X\n", pd_sc_info.nozzle_density_cfg_slota);         /**< Dots per inch. 0=2400, 1=1200, 2=600, 3=300 */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "drop_weight_cfg_slotb = 0x%02X\n", pd_sc_info.drop_weight_cfg_slotb);               /**< 0=Single drop weight, 1=Dual drop weight */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "nozzle_density_cfg_slotb = 0x%02X\n", pd_sc_info.nozzle_density_cfg_slotb);         /**< Dots per inch. 0=2400, 1=1200, 2=600, 3=300 */
+    strcat(retString, tmpString);
+
+    sprintf(tmpString, "platform_id = [%s]\n", pd_sc_info.platform_id);                                     /**< 12-character Platform ID string */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "trademark_string = [%s]\n", pd_sc_info.trademark_string);                           /**< 5-character trademark string */
+    strcat(retString, tmpString);
+    sprintf(tmpString, "ctrdg_reorder_part_num = [%s]\n", pd_sc_info.ctrdg_reorder_part_num);               /**< 12-character reorder part number string */
+    strcat(retString, tmpString);
+
+    return (*env)->NewStringUTF(env, retString);
+
+/*    char strTemp[1024];
 
     sprintf(strTemp,
             "ID = %d_%d_%d_%d_%d_%d_%d_%d_%d",
@@ -1916,6 +2255,7 @@ JNIEXPORT jstring JNICALL Java_com_pd_sc_get_info_info(JNIEnv *env, jclass arg) 
             pd_sc_info.ctrdg_fill_procpos);
 
     return (*env)->NewStringUTF(env, strTemp);
+*/
 }
 
 JNIEXPORT jint JNICALL Java_com_DeletePairing(JNIEnv *env, jclass arg) {
@@ -2237,6 +2577,9 @@ static JNINativeMethod gMethods[] = {
         {"startPrint",		        "()I",						(void *)Java_com_StartPrint},
         {"stopPrint",		        "()I",						(void *)Java_com_StopPrint},
 // End of H.M.Wang 2026-10-16 增加开始打印和停止打印接口，当前只设置打印中的标识，EnableWarming仍然由源路径设置
+// H.M.Wang 2026-11-30 增加关机命令，将初始化状态全部清空
+        {"shutdown",		        "()I",						(void *)Java_com_Shutdown},
+// End of H.M.Wang 2026-11-30 增加关机命令，将初始化状态全部清空
 
 /*
 // H.M.Wang 2023-7-27 将startPrint函数的返回值修改为String型，返回错误的具体内容

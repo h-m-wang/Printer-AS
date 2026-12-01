@@ -776,4 +776,6 @@
 	<string name="str_login_success">登录成功</string>
 <!-- End of H.M.Wang 2026-2-2 宝桥功能特需字符串 -->
 	<string name="str_ask_check_time">请检查时间</string>
+	<string name="str_shutdown">关机</string>
+	<string name="str_shutdown_alert_msg">双击屏幕唤醒, 继续关机吗?</string>
 </resources>

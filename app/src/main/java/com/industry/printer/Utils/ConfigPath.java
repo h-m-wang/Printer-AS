@@ -172,17 +172,29 @@ public class ConfigPath {
 	public static String getUpgradePath() {
 		ArrayList<String> paths = getMountedUsb();
 		if (paths == null || paths.size() <= 0) {
-			return null;
+// H.M.Wang 2026-11-21 为多机协同(CLB)功能提供从机的apk升级功能，只有A133平台可以网络升级，由主机通过网络将升级文件推送到/mnt/sdcard/Printer.apk位置，然后实现升级，重新开机后，升级即可完成
+			//			return null;
+			if(PlatformInfo.isA133Product())
+				return Configs.CONFIG_PATH_FLASH;
+			else
+				return null;
+// End of H.M.Wang 2026-11-21 为多机协同(CLB)功能提供从机的apk升级功能，只有A133平台可以网络升级，由主机通过网络将升级文件推送到/mnt/sdcard/Printer.apk位置，然后实现升级，重新开机后，升级即可完成
 		}
 		return paths.get(0);
 	}
 
 // H.M.Wang 2024-1-3 追加ko的升级功能
-	public static String getKoPath(final String ko) {
+	public static String getKoPath(final String prefix) {
 		ArrayList<String> paths = getMountedUsb();
+		String rootpath;
 		if (paths == null || paths.size() <= 0) {
-			return null;
+// H.M.Wang 2026-11-21 为多机协同(CLB)功能提供从机的ko升级功能，由主机通过网络将升级文件推送到/mnt/sdcard/SPI_***.ko和.txt位置，然后由upgradeKO实现升级
+//			return null;
+			rootpath = Configs.CONFIG_PATH_FLASH;
+		} else {
+			rootpath = paths.get(0);
 		}
+// End of H.M.Wang 2026-11-21 为多机协同(CLB)功能提供从机的ko升级功能，由主机通过网络将升级文件推送到/mnt/sdcard/SPI_***.ko和.txt位置，然后由upgradeKO实现升级
 
 // H.M.Wang 2024-3-12 将升级ko的方法，从使用USB根目录下的固定.ko文件名，改为使用KKK_xxxxx.ko的可变名称格式
 // 如： FPGA的ko，从fpga-sunxi.ko改为SPI_xxxxx.ko
@@ -191,11 +203,12 @@ public class ConfigPath {
 //      RTC的ko，从rtc-ds1307.ko.ko改为RTC_xxxxx.ko
 // 并且，每个ko文件都有一个相同文件名（但扩展名位.txt）的相随文件，该文件中保存有该ko文件的md5值
 // 所有这些文件保存在根目录下的KOupdate目录下
-		File path = new File(paths.get(0) + File.separator + Configs.KOUPDATE_FOLDER);
+		File path = new File(rootpath + File.separator + Configs.KOUPDATE_FOLDER);
 		String files[] = path.list(new FilenameFilter() {
 			@Override
 			public boolean accept(File file, String s) {
-				if(s.startsWith(ko)) return true;
+				if(s.startsWith(prefix)) return true;
+
 				return false;
 			}
 		});

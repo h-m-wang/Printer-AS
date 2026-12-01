@@ -6,10 +6,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.os.Handler;
-import android.view.DragEvent;
-import android.view.KeyEvent;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
@@ -17,10 +14,9 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import com.industry.printer.MessageTask;
+import com.industry.printer.Constants.Constants;
 import com.industry.printer.R;
 import com.industry.printer.Utils.ConfigPath;
-import com.industry.printer.Utils.Configs;
 import com.industry.printer.Utils.Debug;
 import com.industry.printer.Utils.StringUtil;
 
@@ -37,11 +33,11 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
 
     private Context mContext;
     private Handler mCallback;
+    private CLBM_Device mDevice;
 
     private ArrayList<MessageValue> mRemoteMsgList;
     private ArrayList<MessageValue> mLocalMsgList;
     private ArrayList<MessageValue> mCurrentMsgList;
-    private CLBM_Device mDevice;
 
     public final static int MESSAGE_SIDE_REMOTE = 0;
     public final static int MESSAGE_SIDE_LOCAL = 1;
@@ -77,24 +73,25 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
         try {
             ArrayList<MessageValue> remoteMsgList = new ArrayList<>();
             JSONObject recvJSON = new JSONObject(recv);
-            mCurMsgRemote = recvJSON.getString(CLB_Contants.JSON_TAG_CURRENT_MSG);
-            JSONArray msgListJson = recvJSON.getJSONArray(CLB_Contants.JSON_TAG_MSG_LIST);
-            mCallback.sendEmptyMessage(CLBM_DeviceView.MSG_MESSAGE_UPDATED);
+            mCurMsgRemote = recvJSON.getString(CLB_Constants.JSON_TAG_CURRENT_MSG);
+            JSONArray msgListJson = recvJSON.getJSONArray(CLB_Constants.JSON_TAG_MSG_LIST);
             for(int i=0; i<msgListJson.length(); i++) {
                 final MessageValue mv = new MessageValue(msgListJson.getString(i), null, (i==mCurRemoteMsgPos?true:false));
                 remoteMsgList.add(mv);
             }
             mRemoteMsgList = remoteMsgList;
+            if(mCurrentSide == MESSAGE_SIDE_REMOTE) mCurrentMsgList = mRemoteMsgList;
+            mCallback.sendEmptyMessage(CLBM_DeviceView.MSG_MESSAGE_UPDATED);
 
             new Thread(new Runnable() {
                 @Override
                 public void run() {
                     for(final MessageValue mv : mRemoteMsgList) {
-                        final String savePath = CLB_Contants.PreviewTmpPath + File.separator + mDevice.getIPAddress() + "_" + mv.title + "_" + System.currentTimeMillis() + ".bmp";
+                        final String savePath = CLB_Constants.CollaborationWorkPath + File.separator + mDevice.getIPAddress() + "_" + mv.title + "_" + System.currentTimeMillis() + ".bmp";
                         mDevice.getMessagePreview(mv.title, savePath, new CLBM_FileTransferListener() {
                             @Override
                             public void onRecv(String recv) {
-                                if(null != recv && !recv.isEmpty()) {
+                                if(!StringUtil.isEmpty(recv)) {
                                     mv.path = savePath;
                                     mCallback.sendEmptyMessage(CLBM_DeviceView.MSG_MESSAGE_UPDATED);
                                 }
@@ -127,55 +124,53 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
             localMsgList.add(mv);
         }
         mLocalMsgList = localMsgList;
+        if(mCurrentSide == MESSAGE_SIDE_LOCAL) mCurrentMsgList = mRemoteMsgList;
         return true;
     }
 
-    public void initData() {
+    private void initData() {
         new Thread(new Runnable() {
             @Override
             public void run() {
                 try{Thread.sleep(5000);}catch(Exception e){}
-                File previewTmpPath = new File(CLB_Contants.PreviewTmpPath);
-                if(!previewTmpPath.exists()) previewTmpPath.mkdir();
+
+                pickupLocalMessageList();
+//                for(int i=0; i<mLocalMsgList.size(); i++) {
+//                    Debug.d(TAG, "Local " + i + ": " + mLocalMsgList.get(i).title);
+//                }
+//                Debug.d(TAG, "Local Current: " + CLB_LocalMessage.getInstance().getCurrentMessage());
 
                 mDevice.getMessageList(new CLBM_CmdTransferListener() {
                     @Override
                     public void onRecv(String recv) {
-                        if(null != recv && !recv.isEmpty()) {
-                            Debug.d(TAG, recv.toString());
+                        if(!StringUtil.isEmpty(recv)) {         // 只处理正确报文，断联和超时均由定期执行的getPrinterStatus来报告
+                            Debug.d(TAG, recv);
                             pickupRemoteMessageList(recv);
+//                            for(int i=0; i<mRemoteMsgList.size(); i++) {
+//                                Debug.d(TAG, "Remote " + i + ": " + mRemoteMsgList.get(i).title);
+//                            }
+//                            Debug.d(TAG, "Remote Current: " + mCurMsgRemote);
                         }
                     }
                 });
-                pickupLocalMessageList();
             }
         }).start();
     }
 
     public void setActiveSide(int activeSide) {
-        Debug.d(TAG, "Size: " + mRemoteMsgList.size());
-        for(MessageValue mv : mRemoteMsgList) {
-            Debug.d(TAG, "Title: " + mv.title + "; path: " + mv.path + "; selected: " + mv.selected);
-        }
         if(mCurrentSide != activeSide) {
             mCurrentSide = activeSide;
-            if(mCurrentSide == MESSAGE_SIDE_LOCAL) pickupLocalMessageList();
+            if(mCurrentSide == MESSAGE_SIDE_REMOTE) {
+                mCurrentMsgList = mRemoteMsgList;
+            } else {
+                mCurrentMsgList = mLocalMsgList;
+            }
             notifyDataChanged();
         }
     }
 
     public void notifyDataChanged() {
-        if(mCurrentSide == MESSAGE_SIDE_REMOTE) {
-            if(null != mRemoteMsgList) {
-                mCurrentMsgList = mRemoteMsgList;
-                notifyDataSetChanged();
-            }
-        } else {
-            if(null != mLocalMsgList) {
-                mCurrentMsgList = mLocalMsgList;
-                notifyDataSetChanged();
-            }
-        }
+        notifyDataSetChanged();
     }
 
     public void onItemSelected(int pos) {
@@ -192,19 +187,19 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
         String[] files = rootFile.list();
         CountDownLatch cdl = new CountDownLatch(1);
         for(String f : files) {
-            String file = ConfigPath.getTlkDir(mLocalMsgList.get(pos).title) + File.separator + f;
+            String file = rootFile.getAbsolutePath() + File.separator + f;
             final CountDownLatch fcdl = cdl;
             mCallback.obtainMessage(CLBM_DeviceView.MSG_START_PROGRESS, 0,0, file).sendToTarget();
-            mDevice.sendFileToRemote(file, file, new CLBM_FileTransferListener() {
+            mDevice.sendMsgToRemote(file, file, new CLBM_FileTransferListener() {
                 @Override
                 public void onRecv(String recv) {
-                    if(null == recv || recv.isEmpty()) succeeded = false;
+                    if(StringUtil.isEmpty(recv) || recv.startsWith(CLB_Constants.RESULT_FAILED)) succeeded = false;
                     fcdl.countDown();
                 }
 
                 @Override
                 public void onProgress(float percentage) {
-                    mCallback.obtainMessage(CLBM_DeviceView.MSG_START_PROGRESS, percentage * 10000).sendToTarget();
+                    mCallback.obtainMessage(CLBM_DeviceView.MSG_UPDATE_PROGRESS, (int)(percentage * 10000),0).sendToTarget();
                 }
             });
             try{
@@ -216,9 +211,11 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
         }
         mCallback.sendEmptyMessage(CLBM_DeviceView.MSG_FINISH_PROGRESS);
         if(succeeded) {
-            mCallback.obtainMessage(CLBM_DeviceView.MSG_SHOW_NOTICE, "Sent Message to Remote Device");
+            mCallback.obtainMessage(CLBM_DeviceView.MSG_SHOW_NOTICE, CLB_Constants.RESULT_OK);
             mRemoteMsgList.add(0, mLocalMsgList.get(pos));
             mCurMsgRemote = mLocalMsgList.get(pos).title;
+        } else {
+            mCallback.obtainMessage(CLBM_DeviceView.MSG_SHOW_NOTICE, CLB_Constants.RESULT_FAILED);
         }
     }
 
@@ -228,15 +225,24 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
             mDevice.selectRemoteMessage(mRemoteMsgList.get(mCurRemoteMsgPos).title, new CLBM_CmdTransferListener() {
                 @Override
                 public void onRecv(String recv) {
-                    if(null != recv && !recv.isEmpty())
-                    mCallback.obtainMessage(CLBM_DeviceView.MSG_SHOW_NOTICE, "Message selected on remote device");
+                    if(!StringUtil.isEmpty(recv) && recv.startsWith(CLB_Constants.RESULT_OK)) {
+                        mCurMsgRemote = mRemoteMsgList.get(mCurRemoteMsgPos).title;
+                        mCallback.sendEmptyMessage(CLBM_DeviceView.MSG_MESSAGE_UPDATED);
+                        mCallback.obtainMessage(CLBM_DeviceView.MSG_REMOTE_MSG_SELECTED, recv).sendToTarget();
+                    } else {
+                        mCallback.obtainMessage(CLBM_DeviceView.MSG_SHOW_NOTICE, CLB_Constants.RESULT_FAILED);
+                    }
                 }
             });
         } else {
             new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    sendMessageToRemote(mCurLocalMsgPos);
+                   if(mDevice.isSelfDevice()) {
+                       mCallback.obtainMessage(CLBM_DeviceView.MSG_SHOW_NOTICE, CLB_Constants.RESULT_FAILED + "\nCannot send message to itself").sendToTarget();
+                       return;
+                   }
+                   sendMessageToRemote(mCurLocalMsgPos);
                 }
             }).start();
         }
@@ -266,6 +272,7 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
     ItemViewHolder holder;
     @Override
     public View getView(int position, View convertView, ViewGroup parent) {
+        Debug.d(TAG, "Side: " + mCurrentSide + "; position: " + position + "; Title: " + mCurrentMsgList.get(position).title + "; Path: " + mCurrentMsgList.get(position).path);
         if(null == convertView) {
             convertView = ((LayoutInflater) mContext.getSystemService(Context.LAYOUT_INFLATER_SERVICE)).inflate(R.layout.clb_message_lv_item, null);
             holder = new ItemViewHolder();
@@ -280,48 +287,15 @@ public class CLBM_DevMessageLVAdapter extends BaseAdapter {
         if(!StringUtil.isEmpty(mCurrentMsgList.get(position).path)) {
             Bitmap preBitmap = BitmapFactory.decodeFile(mCurrentMsgList.get(position).path);
             holder.mllPreview.removeAllViews();
-//            Debug.d(TAG, "X-Trans(" + position + ") = [" + holder.mllPreview.getTranslationX() + "]");
-            holder.mllPreview.setTranslationX(0.0f);
-            holder.mllPreview.setOnTouchListener(new View.OnTouchListener() {
-                private float downX;
-                private float lastTranslationX;
-
-                @Override
-                public boolean onTouch(View v, MotionEvent event) {
-                    switch (event.getActionMasked()) {
-                        case MotionEvent.ACTION_DOWN:
-Debug.d(TAG, "ACTION_DOWN. X: " + event.getRawX());
-                            downX = event.getRawX();
-                            lastTranslationX = v.getTranslationX();
-                            v.setTranslationX(v.getTranslationX() + 5);
-                            return true;
-
-                        case MotionEvent.ACTION_MOVE:
-//Debug.d(TAG, "ACTION_MOVE");
-//                            float deltaX = event.getRawX() - downX;
-//                            v.setTranslationX(lastTranslationX + 5*deltaX);
-                            return true;
-
-                        case MotionEvent.ACTION_UP:
-//                            Debug.d(TAG, "ACTION_UP");
-                            return true;
-                        case MotionEvent.ACTION_CANCEL:
-//                            Debug.d(TAG, "ACTION_CANCEL");
-                            // 可选：加边界回弹或吸附动画
-                            return true;
-                    }                    return false;
-                }
-            });
-
             if(null != preBitmap) {
-//                Debug.d(TAG, "Path: (" + position + ")" + mCurrentMsgList.get(position).path + "; preBitmap = [" + preBitmap.getWidth() + "," + preBitmap.getHeight() + "]");
+                Debug.d(TAG, "Path: (" + position + ")" + mCurrentMsgList.get(position).path + "; preBitmap = [" + preBitmap.getWidth() + "," + preBitmap.getHeight() + "]");
                 int x = 0;
                 float scale = 1;
                 float height = (holder.mllPreview.getHeight() == 0 ? 75 : holder.mllPreview.getHeight());
                 scale = (height/preBitmap.getHeight());
                 while(x < preBitmap.getWidth()) {
                     int cutWidth = Math.min(preBitmap.getWidth() - x, 1200);
-//                    Debug.d(TAG, "msg: " + mCurrentMsgList.get(position).title + "; x = " + x  + "; scale = " + scale + "; cutWidth = " + cutWidth);
+                    Debug.d(TAG, "msg: " + mCurrentMsgList.get(position).title + "; x = " + x  + "; scale = " + scale + "; cutWidth = " + cutWidth);
                     Bitmap child = Bitmap.createBitmap(preBitmap, x, 0, cutWidth, preBitmap.getHeight());
                     Bitmap scaledChild = Bitmap.createScaledBitmap(child, (int) (cutWidth*scale), (int) (preBitmap.getHeight()*scale), true);
                     x += cutWidth;
@@ -351,6 +325,7 @@ Debug.d(TAG, "ACTION_DOWN. X: " + event.getRawX());
                 } else {
                     holder.mSelected.setVisibility(View.GONE);
                 }
+                holder.mTitle.setText(mCurrentMsgList.get(position).title);
                 if(CLB_LocalMessage.getInstance().getCurrentMessage().equals(mCurrentMsgList.get(position).title)) {
                     holder.mTitle.setBackgroundColor(Color.RED);
                 } else {

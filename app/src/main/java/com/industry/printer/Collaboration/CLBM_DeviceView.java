@@ -10,12 +10,20 @@ import android.widget.AdapterView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.ProgressBar;
+import android.widget.RelativeLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import com.industry.printer.Constants.Constants;
 import com.industry.printer.R;
+import com.industry.printer.Utils.Debug;
+import com.industry.printer.Utils.ExportLog2Usb;
+import com.industry.printer.Utils.StringUtil;
 import com.industry.printer.ui.KZListView.KZListView;
 
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.Socket;
 import java.util.HashMap;
 import java.util.Timer;
 import java.util.TimerTask;
@@ -49,12 +57,15 @@ public class CLBM_DeviceView {
 
     private LinearLayout mSettingsPage;
     private ListView mSettingsList;
+    private CLBM_DevSettingsLVAdapter mDevSettingsLVAdapter;
     private TextView mPullRemoteSettings;
     private TextView mOpenLocalSettings;
     private TextView mPushLocalSettings;
 
     private ScrollView mMaintainancePage;
     private TextView mDownloadAPKLog;
+    private TextView mDownloadImgLog;
+    private TextView mDownloadHp22mmErrLog;
     private TextView mUpgradeApkBtn;
     private TextView mUpgradeFpgaKoBtn;
     private TextView mUpgradeGpioKoBtn;
@@ -67,6 +78,7 @@ public class CLBM_DeviceView {
     private TextView mProcessPercentage;
     private TextView mProcessNote;
 
+    private RelativeLayout mAlertMsgArea;
     private TextView mAlertMsg;
 
     private TextView mStatusBtn;
@@ -88,6 +100,9 @@ public class CLBM_DeviceView {
     public static final int MSG_STATUS_UPDATED = 10005;
     public static final int MSG_DATA_UPDATED = 10006;
     public static final int MSG_MESSAGE_UPDATED = 10007;
+    public static final int MSG_REMOTE_MSG_SELECTED = 10008;
+    public static final int MSG_SETTINGS_UPDATED = 10009;
+    public static final int MSG_SETTINGS_SENT = 10010;
 
     public static final int MSG_START_PROGRESS = 20001;
     public static final int MSG_UPDATE_PROGRESS = 20002;
@@ -97,45 +112,76 @@ public class CLBM_DeviceView {
         public void handleMessage(Message msg) {
             switch(msg.what) {
                 case MSG_DEVICE_CONNECTED:
-                    mAlertMsg.setVisibility(View.GONE);
+                    mAlertMsgArea.setVisibility(View.GONE);
                     break;
                 case MSG_STATUS_UPDATED:
-                    mAlertMsg.setVisibility(View.GONE);
+//                    mAlertMsg.setVisibility(View.GONE);
+                    mAlertMsgArea.setVisibility(View.GONE);
                     mDevStatusLVAdapter.notifyDataChanged();
                     break;
                 case MSG_DATA_UPDATED:
-                    mAlertMsg.setVisibility(View.GONE);
+//                    mAlertMsg.setVisibility(View.GONE);
+                    mAlertMsgArea.setVisibility(View.GONE);
                     mDevDataLVAdapter.notifyDataChanged();
                     break;
                 case MSG_MESSAGE_UPDATED:
-                    mAlertMsg.setVisibility(View.GONE);
+//                    mAlertMsg.setVisibility(View.GONE);
+                    mAlertMsgArea.setVisibility(View.GONE);
                     mDevMessageLVAdapter.notifyDataChanged();
                     break;
+                case MSG_REMOTE_MSG_SELECTED:
+                    mAlertMsgArea.setVisibility(View.VISIBLE);
+                    mAlertMsg.setBackgroundResource(R.drawable.clb_alert_normal);
+                    mAlertMsg.setTextColor(Color.BLACK);
+                    mAlertMsg.setText("Remote message selected");
+                    break;
+                case MSG_SETTINGS_UPDATED:
+//                    mAlertMsg.setVisibility(View.GONE);
+                    mAlertMsgArea.setVisibility(View.GONE);
+                    mDevSettingsLVAdapter.notifyDataChanged();
+                    break;
+                case MSG_SETTINGS_SENT:
+                    mAlertMsgArea.setVisibility(View.VISIBLE);
+                    mAlertMsg.setBackgroundResource(R.drawable.clb_alert_normal);
+                    mAlertMsg.setTextColor(Color.BLACK);
+                    mAlertMsg.setText("Sent setting data to remote device");
+                    break;
                 case MSG_DEVICE_DISCONNECTED:
-                    mAlertMsg.setBackgroundResource(R.color.red);
-                    mAlertMsg.setText(CLB_Contants.ERR_DISCONNECTED);
+                    mAlertMsg.setBackgroundResource(R.drawable.clb_alert_err);
+                    mAlertMsg.setText(CLB_Constants.ERR_DISCONNECTED);
                     mAlertMsg.setTextColor(Color.WHITE);
-                    mAlertMsg.setVisibility(View.VISIBLE);
+                    mAlertMsgArea.setVisibility(View.VISIBLE);
                     break;
                 case MSG_TRANSFER_TIMEOUT:
-                    mAlertMsg.setBackgroundResource(R.color.orange);
-                    mAlertMsg.setText(CLB_Contants.ERR_TIMEOUT);
+                    mAlertMsg.setBackgroundResource(R.drawable.clb_alert_warning);
+                    mAlertMsg.setText(CLB_Constants.ERR_TIMEOUT);
                     mAlertMsg.setTextColor(Color.BLACK);
-                    mAlertMsg.setVisibility(View.VISIBLE);
+                    mAlertMsgArea.setVisibility(View.VISIBLE);
                     break;
                 case MSG_SHOW_NOTICE:
-                    mAlertMsg.setBackgroundResource(R.color.white);
+                    String recv = (String)msg.obj;
+//                    Debug.d(TAG, recv);
+                    if(recv.indexOf(CLB_Constants.RESULT_FAILED) >= 0) {
+                        mAlertMsg.setTextColor(Color.WHITE);
+                        mAlertMsg.setBackgroundResource(R.drawable.clb_alert_err);
+                    } else {
+                        mAlertMsg.setTextColor(Color.BLACK);
+                        mAlertMsg.setBackgroundResource(R.drawable.clb_alert_normal);
+                    }
                     mAlertMsg.setText((String)msg.obj);
-                    mAlertMsg.setTextColor(Color.BLACK);
-                    mAlertMsg.setVisibility(View.VISIBLE);
+                    mAlertMsgArea.setVisibility(View.VISIBLE);
                     break;
                 case MSG_START_PROGRESS:
                     mProcessArea.setVisibility(View.VISIBLE);
-                    mProcessPercentage.setText(String.format("%02d.%02d%%", msg.arg1/100, msg.arg1%100));
+                    if(msg.arg1 == 0) {
+                        mProcessPercentage.setText("Preparing...");
+                    } else {
+                        mProcessPercentage.setText(String.format("%d.%02d%%", msg.arg1/100, msg.arg1%100));
+                    }
                     mProcessNote.setText((String)msg.obj);
                     break;
                 case MSG_UPDATE_PROGRESS:
-                    mProcessPercentage.setText(String.format("%02d.%02d%%", msg.arg1/100, msg.arg1%100));
+                    mProcessPercentage.setText(String.format("%d.%02d%%", msg.arg1/100, msg.arg1%100));
                     break;
                 case MSG_FINISH_PROGRESS:
                     mProcessArea.setVisibility(View.GONE);
@@ -200,6 +246,7 @@ public class CLBM_DeviceView {
                 mPullRemoteMessage.setBackgroundResource(R.drawable.bg_small_button_selected);
                 mDevMessageLVAdapter.setActiveSide(CLBM_DevMessageLVAdapter.MESSAGE_SIDE_REMOTE);
                 mPushLocalMessage.setText("Select");
+                mMessageList.setSelection(0);
             }
         });
 
@@ -211,6 +258,7 @@ public class CLBM_DeviceView {
                 mOpenLocalMessage.setBackgroundResource(R.drawable.bg_small_button_selected);
                 mDevMessageLVAdapter.setActiveSide(CLBM_DevMessageLVAdapter.MESSAGE_SIDE_LOCAL);
                 mPushLocalMessage.setText("Send");
+                mMessageList.setSelection(0);
             }
         });
         mPushLocalMessage = (TextView)mRootView.findViewById(R.id.btn_push_local_message);
@@ -223,14 +271,148 @@ public class CLBM_DeviceView {
 
         mSettingsPage = (LinearLayout) mRootView.findViewById(R.id.settings_page);
         mSettingsList = (ListView)mRootView.findViewById(R.id.settings_list);
+        mDevSettingsLVAdapter = new CLBM_DevSettingsLVAdapter(mContext, mDevice, mHandler);
+        mSettingsList.setAdapter(mDevSettingsLVAdapter);
         mPullRemoteSettings = (TextView)mRootView.findViewById(R.id.btn_pull_settings);
+        mPullRemoteSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mOpenLocalSettings.setBackgroundResource(R.drawable.bg_small_button_normal);
+                mPullRemoteSettings.setBackgroundResource(R.drawable.bg_small_button_selected);
+                mDevSettingsLVAdapter.setActiveSide(CLBM_DevSettingsLVAdapter.MESSAGE_SIDE_REMOTE);
+                mSettingsList.setSelection(0);
+            }
+        });
         mOpenLocalSettings = (TextView)mRootView.findViewById(R.id.btn_open_local_settings);
+        mOpenLocalSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mPullRemoteSettings.setBackgroundResource(R.drawable.bg_small_button_normal);
+                mOpenLocalSettings.setBackgroundResource(R.drawable.bg_small_button_selected);
+                mDevSettingsLVAdapter.setActiveSide(CLBM_DevSettingsLVAdapter.MESSAGE_SIDE_LOCAL);
+                mSettingsList.setSelection(0);
+            }
+        });
         mPushLocalSettings = (TextView)mRootView.findViewById(R.id.btn_push_local_settings);
+        mPushLocalSettings.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mDevSettingsLVAdapter.sendSettingsToRemote();
+            }
+        });
 
         mMaintainancePage = (ScrollView)mRootView.findViewById(R.id.maintenance_page);
         mDownloadAPKLog = (TextView)mRootView.findViewById(R.id.btn_download_apklog);
+        mDownloadAPKLog.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mHandler.obtainMessage(MSG_START_PROGRESS, 0,0, "Downloading Apk log").sendToTarget();
+                mDevice.downloadApkLog(new CLBM_FileTransferListener() {
+                    @Override
+                    public void onRecv(String recv) {
+                        mHandler.sendEmptyMessage(MSG_FINISH_PROGRESS);
+                        if(!StringUtil.isEmpty(recv)) {
+                            mHandler.obtainMessage(MSG_SHOW_NOTICE, recv).sendToTarget();
+                        }
+                    }
+
+                    @Override
+                    public void onProgress(float percentage) {
+                        mHandler.obtainMessage(MSG_UPDATE_PROGRESS, (int)(percentage * 10000),0).sendToTarget();
+                    }
+                });
+            }
+        });
+        mDownloadImgLog = (TextView)mRootView.findViewById(R.id.btn_download_imglog);
+        mDownloadImgLog.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mHandler.obtainMessage(MSG_START_PROGRESS, 0,0, "Downloading Img log").sendToTarget();
+                mDevice.downloadImgLog(new CLBM_FileTransferListener() {
+                    @Override
+                    public void onRecv(String recv) {
+                        mHandler.sendEmptyMessage(MSG_FINISH_PROGRESS);
+                        if(!StringUtil.isEmpty(recv)) {
+                            mHandler.obtainMessage(MSG_SHOW_NOTICE, recv).sendToTarget();
+                        }
+                    }
+
+                    @Override
+                    public void onProgress(float percentage) {
+                        mHandler.obtainMessage(MSG_UPDATE_PROGRESS, (int)(percentage * 10000),0).sendToTarget();
+                    }
+                });
+            }
+        });
+        mDownloadHp22mmErrLog = (TextView)mRootView.findViewById(R.id.btn_download_hp22mmerrlog);
+        mDownloadHp22mmErrLog.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mHandler.obtainMessage(MSG_START_PROGRESS, 0,0, "Downloading Hp22mm error log").sendToTarget();
+                mDevice.downloadHp22mmErrLog(new CLBM_FileTransferListener() {
+                    @Override
+                    public void onRecv(String recv) {
+                        mHandler.sendEmptyMessage(MSG_FINISH_PROGRESS);
+                        if(!StringUtil.isEmpty(recv)) {
+                            mHandler.obtainMessage(MSG_SHOW_NOTICE, recv).sendToTarget();
+                        }
+                    }
+
+                    @Override
+                    public void onProgress(float percentage) {
+                        mHandler.obtainMessage(MSG_UPDATE_PROGRESS, (int)(percentage * 10000),0).sendToTarget();
+                    }
+                });
+            }
+        });
         mUpgradeApkBtn = (TextView)mRootView.findViewById(R.id.btn_upgrade_apk);
+        mUpgradeApkBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mHandler.obtainMessage(MSG_START_PROGRESS, 0,0, "Upgrading Apk").sendToTarget();
+                mDevice.upgradeAPK(new CLBM_FileTransferListener() {
+                    @Override
+                    public void onRecv(String recv) {
+                        mHandler.sendEmptyMessage(MSG_FINISH_PROGRESS);
+                        if(!StringUtil.isEmpty(recv)) {
+                            if(recv.startsWith(CLB_Constants.RESULT_OK))
+                                mHandler.obtainMessage(MSG_SHOW_NOTICE, CLB_Constants.RESULT_OK + "\nPlease restart remote device").sendToTarget();
+                            else
+                                mHandler.obtainMessage(MSG_SHOW_NOTICE, recv).sendToTarget();
+                        }
+                    }
+
+                    @Override
+                    public void onProgress(float percentage) {
+                        mHandler.obtainMessage(MSG_UPDATE_PROGRESS, (int)(percentage * 10000),0).sendToTarget();
+                    }
+                });
+            }
+        });
         mUpgradeFpgaKoBtn = (TextView)mRootView.findViewById(R.id.btn_upgrade_fpga_ko);
+        mUpgradeFpgaKoBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mHandler.obtainMessage(MSG_START_PROGRESS, 0,0, "Upgrading SPI ko").sendToTarget();
+                mDevice.upgradeFpgaKO(new CLBM_FileTransferListener() {
+                    @Override
+                    public void onRecv(String recv) {
+                        mHandler.sendEmptyMessage(MSG_FINISH_PROGRESS);
+                        if(!StringUtil.isEmpty(recv)) {
+                            if(recv.startsWith(CLB_Constants.RESULT_OK))
+                                mHandler.obtainMessage(MSG_SHOW_NOTICE, CLB_Constants.RESULT_OK + "\nPlease restart remote device").sendToTarget();
+                            else
+                                mHandler.obtainMessage(MSG_SHOW_NOTICE, recv).sendToTarget();
+                        }
+                    }
+
+                    @Override
+                    public void onProgress(float percentage) {
+                        mHandler.obtainMessage(MSG_UPDATE_PROGRESS, (int)(percentage * 10000),0).sendToTarget();
+                    }
+                });
+            }
+        });
         mUpgradeGpioKoBtn = (TextView)mRootView.findViewById(R.id.btn_upgrade_extgpio_ko);
         mUpgradeIDSS19 = (TextView)mRootView.findViewById(R.id.btn_upgrade_ids_s19);
         mUpgradePDS19 = (TextView)mRootView.findViewById(R.id.btn_upgrade_pd_s19);
@@ -241,7 +423,14 @@ public class CLBM_DeviceView {
         mProcessPercentage = (TextView)mRootView.findViewById(R.id.progress_percentage);
         mProcessNote = (TextView)mRootView.findViewById(R.id.progress_note);
 
+        mAlertMsgArea = (RelativeLayout) mRootView.findViewById(R.id.alert_message_area);
         mAlertMsg = (TextView)mRootView.findViewById(R.id.alert_message);
+        mAlertMsg.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                mAlertMsgArea.setVisibility(View.GONE);
+            }
+        });
 
         mStatusBtn = (TextView)mRootView.findViewById(R.id.btn_status);
         mBtn2Page.put(mStatusBtn, mDevStatusList);
@@ -288,7 +477,7 @@ public class CLBM_DeviceView {
         onPageSelectBtnClicked(mStatusBtn);
 
         mTimer = new Timer();
-        mTimer.scheduleAtFixedRate(new TimerTask() {
+        mTimer.schedule(new TimerTask() {
             @Override
             public void run() {
                 mDevice.getPrinterStatus(new CLBM_CmdTransferListener() {
@@ -296,8 +485,12 @@ public class CLBM_DeviceView {
                     public void onRecv(String recv) {
                         if(null == recv) {
                             mHandler.sendEmptyMessage(MSG_DEVICE_DISCONNECTED);
+                            Debug.d(TAG, "Socket disconnected");
+                            mDevice.setConnected(false);
+                            mDevice.tryReconnect();
                         } else if(recv.isEmpty()) {
                             mHandler.sendEmptyMessage(MSG_TRANSFER_TIMEOUT);
+                            Debug.d(TAG, "Socket timeout");
                         } else {
                             if(mDevStatusLVAdapter.updateStatusData(recv))
                             mHandler.sendEmptyMessage(MSG_STATUS_UPDATED);
@@ -327,19 +520,24 @@ public class CLBM_DeviceView {
                 mDevice.getPrinterData(new CLBM_CmdTransferListener() {
                     @Override
                     public void onRecv(String recv) {
-                        if(null == recv) {
-                            mHandler.sendEmptyMessage(MSG_DEVICE_DISCONNECTED);
-                        } else if(recv.isEmpty()) {
-                            mHandler.sendEmptyMessage(MSG_TRANSFER_TIMEOUT);
-                        } else {
+                        if(!StringUtil.isEmpty(recv)) {     // 只处理正确报文，断联和超时均由定期执行的getPrinterStatus来报告
                             if(mDevDataLVAdapter.updatePrinterData(recv))
                                 mHandler.sendEmptyMessage(MSG_DATA_UPDATED);
                         }
                     }
                 });
-            }
-            if(mBtn2Page.get(mCurrentBtn).equals(mMessagePage)) {
+            } else if(mBtn2Page.get(mCurrentBtn).equals(mMessagePage)) {
                 mHandler.sendEmptyMessage(MSG_MESSAGE_UPDATED);
+            } else if(mBtn2Page.get(mCurrentBtn).equals(mSettingsPage)) {
+                mDevice.getSettings(new CLBM_CmdTransferListener() {
+                    @Override
+                    public void onRecv(String recv) {
+                        if(!StringUtil.isEmpty(recv)) {
+                            if(mDevSettingsLVAdapter.updateRemoteSettingsData(recv))
+                                mHandler.sendEmptyMessage(MSG_SETTINGS_UPDATED);
+                        }
+                    }
+                });
             }
         }
     }

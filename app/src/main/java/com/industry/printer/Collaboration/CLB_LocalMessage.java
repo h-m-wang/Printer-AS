@@ -35,31 +35,26 @@ public class CLB_LocalMessage {
     }
 
     public void createMessageList() {
-        new Thread(new Runnable() {
+        String tlkPath = ConfigPath.getTlkPath();
+        if (tlkPath == null) {
+            return;
+        }
+
+        File rootpath = new File(tlkPath);
+
+        mMessages = rootpath.list(new FilenameFilter() {
             @Override
-            public void run() {
-                String tlkPath = ConfigPath.getTlkPath();
-                if (tlkPath == null) {
-                    return;
+            public boolean accept(File arg0, String arg1) {
+                if (arg1.startsWith(Configs.GROUP_PREFIX)) {
+                    return false;
                 }
-
-                File rootpath = new File(tlkPath);
-
-                mMessages = rootpath.list(new FilenameFilter() {
-                    @Override
-                    public boolean accept(File arg0, String arg1) {
-                        if (arg1.startsWith(Configs.GROUP_PREFIX)) {
-                            return false;
-                        }
-                        if (!new File(arg0.getPath() + File.separator + arg1 + File.separator + "1.tlk").exists()) {
-                            return false;
-                        }
-                        return true;
-                    }
-                });
-                Arrays.sort(mMessages);
+                if (!new File(arg0.getPath() + File.separator + arg1 + File.separator + "1.tlk").exists()) {
+                    return false;
+                }
+                return true;
             }
-        }).start();
+        });
+        Arrays.sort(mMessages);
     }
 
     public String[] getMessageList() {

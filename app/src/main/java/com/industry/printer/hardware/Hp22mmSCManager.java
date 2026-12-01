@@ -457,6 +457,14 @@ if(Hp22mm.THIRD_PARTY_PROGRAMER) return;
         return 0;
     }
 
+// H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
+    public void reInit() {
+        Hp22mm.shutdown();
+        Hp22mm.mIDSInitialized = false;
+        mInitialized = false;
+    }
+// End of H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
+
 // H.M.Wang 2025-2-19 修改能够显示两个头的寿命锁值功能
     public int getInkCount() {
         if(null != mHeads) return mHeads.length;else return 0;

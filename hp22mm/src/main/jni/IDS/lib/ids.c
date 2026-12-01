@@ -482,7 +482,7 @@ int GPIOInit(int IDS) {
 
 	int ret = 0;
 	IDS_LockAccessAndSelectIDS(IDS);		// LOCK/UNLOCK multiple commands
-	
+
 	ret = IDS_I2C_WriteTwoBytesToRegister(CURRENT_IDS, GPIO_I2C_ADDRESS, GPIO_CMD_CONFIG, GPIO_CONFIG_PORT0, GPIO_CONFIG_PORT1);
 	if (ret == 0) ret = IDS_I2C_WriteWordToRegister(CURRENT_IDS, GPIO_I2C_ADDRESS, GPIO_CMD_OUTPUT, 0x0000);
 	

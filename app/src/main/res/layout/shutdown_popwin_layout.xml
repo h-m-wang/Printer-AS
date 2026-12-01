@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/black" >
+
+    <RelativeLayout
+        android:id="@+id/show_area"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/background" >
+        <TextView
+            android:id="@+id/shutdown_btn"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerInParent="true"
+            android:padding="40dp"
+            android:background="@drawable/bg_big_button"
+            android:textSize="36sp"
+            android:text="@string/str_shutdown" />
+        <ImageView
+            android:id="@+id/cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_margin="5dp"
+            android:padding="10dp"
+            android:layout_alignParentRight="true"
+            android:background="#88FF0000"
+            android:src="@drawable/cancel_icon"
+            android:scaleType="center"
+            />
+    </RelativeLayout>
+</LinearLayout>

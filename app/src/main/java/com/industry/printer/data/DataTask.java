@@ -1780,6 +1780,7 @@ H.M.Wang 2026-8-19 伤处该处补加的倍率调整，回到前面统一设置�
 //						info = new BinInfo(ConfigPath.getVBinAbsolute(mTask.getName(), htObj.getIndex()), mTask, mExtendStat);
 						if (htObj instanceof ShiftObject) {
 							info = new BinInfo(ConfigPath.getVBinAbsolute(mTask.getName(), htObj.getIndex()), mTask, mExtendStat);
+							info.getBgBufferNew();
 						} else {
 							info = new BinInfo(ConfigPath.getVBinAbsolute(mTask.getName(), htObj.getIndex()), mTask, null);
 							info.getBgBufferNew();

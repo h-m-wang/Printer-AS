@@ -25,7 +25,7 @@ public class LibUpgrade {
 
     }
 
-    private boolean upgradeKO(DataOutputStream os, String prefix, String ko) {
+    public boolean upgradeKO(DataOutputStream os, String prefix, String ko) {
         boolean ret = false;
 
         try {
