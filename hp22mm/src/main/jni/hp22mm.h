@@ -75,6 +75,8 @@ JNIEXPORT jint JNICALL Java_com_WriteIDSProgramingFields(JNIEnv *env, jclass arg
 JNIEXPORT jint JNICALL Java_com_LockPDProgramingFields(JNIEnv *env, jclass arg);
 JNIEXPORT jint JNICALL Java_com_LockIDSProgramingFields(JNIEnv *env, jclass arg);
 // End of H.M.Wang 2026-6-30 增加L2-L5的编程功能
+JNIEXPORT jint JNICALL Java_com_ReInit(JNIEnv *env, jclass arg);
+JNIEXPORT jint JNICALL Java_com_Standby(JNIEnv *env, jclass arg);
 
 #ifdef __cplusplus
 }

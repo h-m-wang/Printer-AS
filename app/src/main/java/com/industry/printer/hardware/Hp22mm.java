@@ -104,7 +104,8 @@ public class Hp22mm {
     static public native int stopPrint();
 // End of H.M.Wang 2026-10-16 增加开始打印和停止打印接口，当前只设置打印中的标识，EnableWarming仍然由源路径设置
 // H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
-    static public native int shutdown();
+    static public native int reInit();
+    static public native int standby();
 // End of H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
 
 //    static public native String startPrint();

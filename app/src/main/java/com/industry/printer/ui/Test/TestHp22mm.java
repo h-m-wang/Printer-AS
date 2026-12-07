@@ -547,6 +547,10 @@ public class TestHp22mm implements ITestOperation {
                             } else {
                                 mHp22mmTestResult[index] = "Failed\n" + Hp22mm.ids_get_supply_status_info();
                             }
+                            IInkDevice scm = InkManagerFactory.inkManager(mContext);
+                            if(scm instanceof Hp22mmSCManager) {
+                                ((Hp22mmSCManager)((Hp22mmSCManager) scm)).reInit();
+                            }
                             break;
 //                        case HP22MM_TEST_IDS_GET_SUPPLY_ID:
 //                            if (0 == Hp22mm.ids_get_supply_id()) {

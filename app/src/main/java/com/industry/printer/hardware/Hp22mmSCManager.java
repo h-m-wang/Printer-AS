@@ -60,6 +60,11 @@ public class Hp22mmSCManager implements IInkDevice {
 // H.M.Wang 2024-6-15 初始化成功的标识，用来阻止初始化完成前getLocalInkPercentage函数返回0，导致ControlTabActivity出现报警的问题
     private boolean mInitialized;
 // End of H.M.Wang 2024-6-15 初始化成功的标识，用来阻止初始化完成前getLocalInkPercentage函数返回0，导致ControlTabActivity出现报警的问题
+// H.M.Wang 2026-12-2 增加一个重新初始化标识，旨在点亮屏幕时，初始化失败3次后标识重新初始化失败
+    public int mReInitialization;       // 0: 空闲; 1: 正在重新初始化; 2: 重新初始化成功; 3: 重新初始化失败
+    private int mReInitCount;           // 重新初始化的尝试次数
+    private boolean mErrReport;
+// End of H.M.Wang 2026-12-2 增加一个重新初始化标识，旨在点亮屏幕时，初始化失败3次后标识重新初始化失败
 // H.M.Wang 2024-7-10 追加错误信息返回主控制页面的功能
     public static final int MSG_HP22MM_ERROR = 23;
 // End of H.M.Wang 2024-7-10 追加错误信息返回主控制页面的功能
@@ -140,9 +145,13 @@ public class Hp22mmSCManager implements IInkDevice {
                     return;
                 }
 // End of H.M.Wang 2026-5-25 增加一个虚拟打印模式
+                mReInitCount = 0;
+                mReInitialization = 1;
+                mErrReport = true;
                 while(true) {
                     synchronized (LockObj) {
                         if (!mInitialized) {
+                            while(mReInitialization == 3) try{Thread.sleep(100);}catch(Exception e){}
                             Hp22mm.SetPressurePSI(SystemConfigFile.getInstance(mContext).getParam(SystemConfigFile.INDEX_IDS_PRESURE_PSI));
 // H.M.Wang 2026-5-26 将墨量最大值由固定数值修改为由apk设置
                             Hp22mm.setMaxVolmue(mMaxBagInkVolume);
@@ -153,31 +162,33 @@ public class Hp22mmSCManager implements IInkDevice {
 if(Hp22mm.THIRD_PARTY_PROGRAMER) return;
                                 mCallback.obtainMessage(MSG_HP22MM_ERROR, 0, 0, "").sendToTarget();
                                 mInitialized = true;
+                                mReInitialization = 2;
+                                mErrReport = true;
                             } else {
                                 String errString;
 // H.M.Wang 2025-1-20 修改初始化失败返回信息，当C31和C77的打印头数量一致，但是C77指定的打印头和实际安装的打印头不匹配的情况下，会发生DoPairing错误，返回-254错误及相应错误信息；如果C31指定单头，但C77指定双头时，返回-255错误，其它hp22mm库返回错误照旧
                                 if(error == -254) {     // DoPairing failed. 可能是C77指定的头和实际连接打印头不一致
                                     errString = "Pairing failed. Please check C77 head setting";
-                                    mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
 // H.M.Wang 2026-4-2 增加当配对失败时，读取一下sc卡，以确定是否sc卡插牢了
                                 } else if(error == -252) {
                                     errString = "Error occured when reading SC of Head 1";
-                                    mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
                                 } else if(error == -251) {
                                     errString = "Error occured when reading SC of Head 2";
-                                    mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
 // End of H.M.Wang 2026-4-2 增加当配对失败时，读取一下sc卡，以确定是否sc卡插牢了
                                 } else if(error == -255) {      // hp22mm类型却在C77制定了两个打印头
                                     errString = "Too many heads indicated in C77";
-                                    mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
                                 } else if(error == -253) {      // hp22mm类型却在C77制定了两个打印头
                                     errString = "Too few heads indicated in C77";
-                                    mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
                                 } else {    // 其它错误
                                     errString = Hp22mm.getErrString();
-                                    mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, errString).sendToTarget();
 // H.M.Wang 2026-8-10 增加一个保存超时状态的变量，当发生超时时=1，初始状况=0
-                                    if(errString.equals("UART_ERROR_TIMEOUT")) {
+                                    if(errString.equals("UART_TIMEOUT")) {
                                         Hp22mm.gUartErrorTimeout = true;
                                         FpgaGpioOperation.updateSettings(mContext, null, FpgaGpioOperation.SETTING_TYPE_NORMAL);
                                         try {Thread.sleep(2500);} catch (Exception e) {}
@@ -191,6 +202,11 @@ if(Hp22mm.THIRD_PARTY_PROGRAMER) return;
 
                                 try {Thread.sleep(2000);} catch (Exception e) {}
 // End of H.M.Wang 2025-1-20 修改初始化失败返回信息，当C31和C77的打印头数量一致，但是C77指定的打印头和实际安装的打印头不匹配的情况下，会发生DoPairing错误，返回-254错误及相应错误信息；如果C31指定单头，但C77指定双头时，返回-255错误，其它hp22mm库返回错误照旧
+                                mReInitCount++;
+                                if(mReInitCount > 2) {
+                                    mReInitialization = 3;
+                                    mReInitCount = 0;
+                                }
                             }
                         }
                         // 如果初始化成功，则每个1秒获取底层的错误信息，如果有错误，则报错。如果没有，则恢复正常
@@ -204,7 +220,7 @@ if(Hp22mm.THIRD_PARTY_PROGRAMER) return;
                                 ExportLog2Usb.writeHp22mmErrLog(errStr.substring(errorPos) + "\r\n");
                                 errStr = errStr.substring(0, errorPos);
                                 if("0".equals(errStr))
-                                    mCallback.obtainMessage(ControlTabActivity.MESSAGE_RFID_ALARM,6, 0, null).sendToTarget();
+                                    if(mErrReport) mCallback.obtainMessage(ControlTabActivity.MESSAGE_RFID_ALARM,6, 0, null).sendToTarget();
                             }
 
                             if(!"0".equals(errStr)) {
@@ -225,13 +241,13 @@ if(Hp22mm.THIRD_PARTY_PROGRAMER) return;
                                     mErrCount = 0;
                                 }
                                 mErrCount++;
-                                mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, tmpErr + mErrStr + (mErrCount > 1 ? "(" + mErrCount + ")" : "")).sendToTarget();    // 无报警声 arg1=0
+                                if(mErrReport) mCallback.obtainMessage(MSG_HP22MM_ERROR, 1, 0, tmpErr + mErrStr + (mErrCount > 1 ? "(" + mErrCount + ")" : "")).sendToTarget();    // 无报警声 arg1=0
                             }
                         }
 // End of H.M.Wang 2026-2-3 修改错误显示策略，假如数次获取错误码的序列为 0，0，0，0，14，0，0，14，15，15，0，0，0，则显示出来的错误信息为 14(2),15(3),并且在收到非0时报警，收到0时不报警
 
                         for(int i=0; i<mHeads.length; i++) {
-                            mHeads[i].mValid = (Hp22mm.getRunningState((i+1)%mHeads.length) == 1 ? true : false);
+                            mHeads[i].mValid = (Hp22mm.getRunningState((i+1)%mHeads.length) == 1 ? true : (mErrReport ? false : true));
                         }
                     }
                     try {Thread.sleep(1000);} catch (Exception e) {}
@@ -458,8 +474,14 @@ if(Hp22mm.THIRD_PARTY_PROGRAMER) return;
     }
 
 // H.M.Wang 2026-11-30 设置一个重新初始化的命令，用来在休眠后，重新亮屏时对ids和pd硬件进行重新初始化
+    public void standby() {
+        mErrReport = false;
+        Hp22mm.standby();
+    }
+
     public void reInit() {
-        Hp22mm.shutdown();
+        mReInitCount = 0;
+        Hp22mm.reInit();
         Hp22mm.mIDSInitialized = false;
         mInitialized = false;
     }

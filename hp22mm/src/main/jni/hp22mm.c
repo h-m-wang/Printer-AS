@@ -29,8 +29,22 @@ extern "C"
 {
 #endif
 
-#define VERSION_CODE                            "1.0.252"
+#define VERSION_CODE                            "1.0.259"
 
+// 1.0.259 2026-12-5
+// 取消ReInitializing表示改为MonitorStandby，在黑屏的时候就设置上该表示，让守护线程空转。待试图点亮的时候，调用reInit函数，执行重新初始化的流程
+// 1.0.258 2026-12-5
+// ids.c中增加一个is_initialized，防止重新初始化的时候被再次初始化
+// 1.0.257 2026-12-4
+// 取消1.0.256的修改。修改加压的逻辑，只要调用就加压，不再判断是否处于已泄压状态
+// 1.0.256 2026-12-4
+// 取消1.0.255增加的log输出，在uart超时的时候读一次PE4，输出结果到log
+// 1.0.255 2026-12-4
+// 增加pd_pairing函数的log输出
+// 1.0.254 2026-12-3
+// 再次打开Uart切换PE4的log输出
+// 1.0.253 2026-12-2
+// 增加一个ReInitializing标识，用来标识是否处于重新初始化阶段，处于该阶段时，守护线程空转，不对ids和pd进行访问
 // 1.0.252 2026-11-30
 // 再次关闭Uart切换PE4的log输出
 // 1.0.251 2026-11-30
@@ -518,7 +532,9 @@ typedef enum {
 static PD_Power_State_t PD_Power_State = PD_POWER_STATE_OFF;
 static Air_Pump_State_t Air_Pump_State = AIR_STATE_PUMP_OFF;
 static bool CancelMonitor = true;
-
+// H.M.Wang 2026-12-2 增加一个表示，当设备重新初始化的时候，避免守护线程继续访问MCU
+static volatile bool MonitorStandby = false;
+// End of H.M.Wang 2026-12-2 增加一个表示，当设备重新初始化的时候，避免守护线程继续访问MCU
 // POLL_SEC - how often the background thread runs
 #define POLL_SEC 2
 // INK_POLL_SEC - when pen is On, ink is polled at this frequency for PILS use
@@ -862,6 +878,7 @@ void *monitorThread(void *arg) {
 //        sleep(POLL_SEC);
         usleep(gPollRate);
 // End of H.M.Wang 2026-2-5 增加在monitorThread中缩小读取状态的时间间隔（到0.1秒），并且启动或者停止该测试实验的功能
+        if(MonitorStandby) continue;
 
         pthread_mutex_lock(&mutex);
 //        LOGD("[Async] Air_Pump_State = %d, PD_Power_State = %d\n", Air_Pump_State, PD_Power_State);
@@ -1199,8 +1216,14 @@ JNIEXPORT jint JNICALL Java_com_StopPrint(JNIEnv *env, jclass arg) {
 }
 // End of H.M.Wang 2026-10-16 增加开始打印和停止打印接口，当前只设置打印中的标识，EnableWarming仍然由源路径设置
 
-JNIEXPORT jint JNICALL Java_com_Shutdown(JNIEnv *env, jclass arg) {
+JNIEXPORT jint JNICALL Java_com_ReInit(JNIEnv *env, jclass arg) {
+    ResetMCU(sIdsIdx);
     ShutdownSystem();
+    return 0;
+}
+
+JNIEXPORT jint JNICALL Java_com_Standby(JNIEnv *env, jclass arg) {
+    MonitorStandby = JNI_TRUE;
     return 0;
 }
 
@@ -1522,6 +1545,7 @@ JNIEXPORT jint JNICALL Java_com_hp22mm_init_ids(JNIEnv *env, jclass arg, jint id
             ids_sys_info.board_id);
 
     RunningState[IDS_STATE] = STATE_VALID;
+    MonitorStandby = JNI_FALSE;
     return 0;
 }
 
@@ -2578,7 +2602,8 @@ static JNINativeMethod gMethods[] = {
         {"stopPrint",		        "()I",						(void *)Java_com_StopPrint},
 // End of H.M.Wang 2026-10-16 增加开始打印和停止打印接口，当前只设置打印中的标识，EnableWarming仍然由源路径设置
 // H.M.Wang 2026-11-30 增加关机命令，将初始化状态全部清空
-        {"shutdown",		        "()I",						(void *)Java_com_Shutdown},
+        {"reInit",		        "()I",						(void *)Java_com_ReInit},
+        {"standby",		        "()I",						(void *)Java_com_Standby},
 // End of H.M.Wang 2026-11-30 增加关机命令，将初始化状态全部清空
 
 /*

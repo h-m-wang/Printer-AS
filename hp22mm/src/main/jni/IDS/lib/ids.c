@@ -130,9 +130,14 @@ int ConfigADCForPressure(int IDS);
 // # IDS General
 // #####################################################################
 
+static bool         is_initialized = false;
+
 // @@@ Initialize the IDS system including Smart Card library
 int IDS_Init(int ids, void (*ids_callback_func)(int ids, int level, const char *message)) {
 //	LOGI("Enter %s", __FUNCTION__);
+
+	if(is_initialized) return 0;
+	LOGI("Do %s", __FUNCTION__);
 
 	// @@@ Set callbacks @@@
 	_ids_callback_func = ids_callback_func;
@@ -175,6 +180,7 @@ int IDS_Init(int ids, void (*ids_callback_func)(int ids, int level, const char *
 		return -1;
 	}
 
+	is_initialized = true;
 //	LOGI("%s done", __FUNCTION__);
 	return 0;
 }
